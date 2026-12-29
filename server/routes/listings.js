@@ -4,18 +4,19 @@ const { Router } = require("express");
 const { db } = require("../db");
 const { optionalUser, requireUser } = require("../lib/auth");
 const { HttpError, invalid, body, query, checkId, newId } = require("../lib/http");
-const { LISTING_SQL, closeListing, listingOut, findListing, findOwnListing, isActive } =
+const { alertPriceDrop, alertSavedSearches } = require("../lib/alerts");
+const { escapeLike, readFilters, titleHits, visibleSql } = require("../lib/filters");
+const { LISTING_SQL, closeListing, closeOffers, listingOut, findListing, findOwnListing, isActive } =
   require("../lib/listings");
 const { storeImage } = require("../lib/storage");
 
 const router = Router();
 // İlan listesi ve ilan sayfası üye olmadan da açılır; kalan her şey giriş ister.
-const isPublic = (req) => req.method === "GET" && /^\/([0-9a-f]{24})?\/?$/i.test(req.path);
+const isPublic = (req) => req.method === "GET" && /^\/(map|[0-9a-f]{24}(\/similar)?)?\/?$/i.test(req.path);
 router.use((req, res, next) => (isPublic(req) ? optionalUser : requireUser)(req, res, next));
 
 const MAX_IMAGES = 10;
 const MAX_PRICE = 1_000_000_000;
-const escapeLike = (value) => value.replace(/[\\%_]/g, "\\$&");
 
 async function readImages(input, userId) {
   const images = input.source.images;
@@ -62,6 +63,7 @@ router.post("/", async (req, res) => {
     images: (await readImages(input, req.user.id)) ?? "[]",
   };
   await db.run("INSERT INTO listings SET ?", [listing]);
+  alertSavedSearches(listing.id);
   res.json({ id: listing.id, message: "İlan yayınlandı" });
 });
 
@@ -89,57 +91,36 @@ const page = (q) => {
 router.get("/", async (req, res) => {
   const q = query(req);
   const { skip, limit } = page(q);
-  const where = ["l.status = 'aktif'"];
-  const params = [];
-  const add = (sql, ...values) => {
-    where.push(sql);
-    params.push(...values);
-  };
-  for (const [name, column] of [
-    ["category", "l.category"],
-    ["condition", "l.item_condition"],
-    ["city", "l.city"],
-    ["district", "l.district"],
-  ]) {
-    const value = q.str(name, { max: 120 });
-    if (value) add(`${column} = ?`, value);
-  }
-  const seller = q.str("seller", { max: 24 });
-  if (seller) add("l.seller_id = ?", checkId(seller));
-  if (req.user && !seller) {
-    add("NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ? AND b.blocked_id = l.seller_id)", req.user.id);
-  }
+  const filters = readFilters(q);
+  const { where, params, like } = visibleSql(filters, req.user, q.str("seller", { max: 24 }));
   const sortName = q.str("sort", { max: 20 }) || "new";
   if (!Object.hasOwn(SORTS, sortName)) throw invalid("sort", "Geçersiz sıralama");
   const sort = SORTS[sortName];
-  const min = q.num("minPrice");
-  const max = q.num("maxPrice");
-  if (min !== null) add("l.price >= ?", min);
-  if (max !== null) add("l.price <= ?", max);
-
-  // Aranan her kelime başlıkta ya da açıklamada geçmeli; başlıkta geçenler önde gelir.
-  const words = (q.str("search", { max: 200 }) ?? "").split(/\s+/).filter(Boolean).slice(0, 8);
-  const like = words.map((w) => `%${escapeLike(w)}%`);
-  for (const w of like) {
-    add(
-      "(l.title COLLATE utf8mb4_unicode_ci LIKE ? OR l.description COLLATE utf8mb4_unicode_ci LIKE ?)",
-      w,
-      w
-    );
-  }
-  const titleHits = like.map(() => "(l.title COLLATE utf8mb4_unicode_ci LIKE ?)").join(" + ");
+  // Başlıkta geçenler önde gelir.
+  const hits = titleHits(like);
   // Öne çıkarma, satın alınan kapsamda geçerlidir: kategori ve şehir paketleri o süzgeçte üste çıkar.
-  const scopes = ["global", ...(q.str("category") ? ["category"] : []), ...(q.str("city") ? ["city"] : [])];
+  const scopes = ["global", ...(filters.category ? ["category"] : []), ...(filters.city ? ["city"] : [])];
   const now = new Date();
   const promoted = `EXISTS (SELECT 1 FROM promotions p WHERE p.listing_id = l.id
     AND p.status = 'active' AND p.ends_at > ? AND p.scope IN (?)) DESC,`;
   const rows = await db.all(
     `${LISTING_SQL} WHERE ${where.join(" AND ")}
-     ORDER BY ${sort || `${promoted} ${titleHits ? `${titleHits} DESC,` : ""}`} l.created_at DESC, l.id
+     ORDER BY ${sort || `${promoted} ${hits ? `${hits} DESC,` : ""}`} l.created_at DESC, l.id
      LIMIT ? OFFSET ?`,
     [now, req.user?.id ?? "", ...params, ...(sort ? [] : [now, scopes, ...like]), limit, skip]
   );
   res.json(rows.map((r) => forViewer(r, req.user)));
+});
+
+/** Harita: ilçe başına ilan sayısı. Koordinat hiç gönderilmez, ilçenin yerini harita kendi bilir. */
+router.get("/map", async (req, res) => {
+  const { where, params } = visibleSql(readFilters(query(req)), req.user);
+  const rows = await db.all(
+    `SELECT l.city, l.district, COUNT(*) AS total FROM listings l
+     WHERE ${where.join(" AND ")} GROUP BY l.city, l.district`,
+    params
+  );
+  res.json(rows.map((r) => ({ city: r.city, district: r.district, count: r.total })));
 });
 
 router.get("/my/listings", async (req, res) => {
@@ -182,6 +163,21 @@ router.get("/:id", async (req, res) => {
   res.json(forViewer(row, req.user));
 });
 
+/** Aynı kategoriden, başlığı en çok benzeyen, sonra aynı ildeki ve fiyatı yakın ilanlar. */
+router.get("/:id/similar", async (req, res) => {
+  const listing = await findListing(req.params.id);
+  const { where, params } = visibleSql({ category: listing.category }, req.user);
+  const like = [...new Set(listing.title.match(/[\p{L}\p{N}]{3,}/gu) ?? [])]
+    .slice(0, 6)
+    .map((w) => `%${escapeLike(w)}%`);
+  const rows = await db.all(
+    `${LISTING_SQL} WHERE ${where.join(" AND ")} AND l.id <> ?
+     ORDER BY ${like.length ? `${titleHits(like)} DESC,` : ""} l.city <=> ? DESC, ABS(l.price - ?), l.id LIMIT 8`,
+    [new Date(), req.user?.id ?? "", ...params, listing.id, ...like, listing.city, listing.price]
+  );
+  res.json(rows.map((r) => forViewer(r, req.user)));
+});
+
 router.put("/:id", async (req, res) => {
   const listing = await findOwnListing(req.params.id, req.user);
   if (!isActive(listing)) throw new HttpError(409, "İlan artık satışta değil");
@@ -208,7 +204,13 @@ router.put("/:id", async (req, res) => {
       listing.id,
     ]);
   }
-  if (status !== null && status !== "aktif") await db.tx((tx) => closeListing(tx, listing.id, status));
+  if (status !== null && status !== "aktif") {
+    await db.tx((tx) => closeListing(tx, listing.id, status));
+  } else if (changes.price < listing.price) {
+    // Yeni fiyatın altında kalmayan teklifin anlamı kalmaz.
+    await closeOffers(db, listing.id, changes.price);
+    alertPriceDrop(listing.id, listing.price);
+  }
   res.json({ message: "İlan güncellendi" });
 });
 

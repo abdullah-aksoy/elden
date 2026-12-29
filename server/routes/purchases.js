@@ -6,22 +6,26 @@ const { requireUser } = require("../lib/auth");
 const { assertCanContact } = require("../lib/blocks");
 const { notify } = require("../lib/events");
 const { HttpError, body, checkId, newId } = require("../lib/http");
-const { firstImage, findListing, findOwnListing, isActive } = require("../lib/listings");
+const { closeOffers, firstImage, findListing, findOwnListing, isActive } = require("../lib/listings");
 const { push } = require("../lib/push");
 
 /** Satın alma talebi, satıcının alıcı seçmesi ve onay adımları. */
 const router = Router();
 
 const OPEN = ["pending", "pending_buyer_confirmation"];
+/** Reddedilen talepten sonra fiyatta anlaşıldıysa alıcı yeniden talep gönderebilir. */
+const REOPENED = `(r.status = 'declined' AND EXISTS (SELECT 1 FROM offers o
+  WHERE o.listing_id = r.listing_id AND o.buyer_id = r.buyer_id
+  AND o.status = 'accepted' AND o.updated_at > r.updated_at))`;
 
 router.get("/listings/:id/my-purchase", requireUser, async (req, res) => {
   const row = await db.one(
-    `SELECT id, status, rating_submitted FROM purchase_requests
-     WHERE listing_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`,
+    `SELECT r.id, r.status, r.rating_submitted, ${REOPENED} AS reopened FROM purchase_requests r
+     WHERE r.listing_id = ? AND r.buyer_id = ? ORDER BY r.created_at DESC LIMIT 1`,
     [checkId(req.params.id, "Geçersiz bağlantı"), req.user.id]
   );
   res.json({
-    status: row?.status ?? "none",
+    status: !row || row.reopened ? "none" : row.status,
     requestId: row?.id ?? null,
     canRate: row?.status === "confirmed" && !row.rating_submitted,
   });
@@ -105,11 +109,11 @@ router.post("/listings/:id/purchase-request", requireUser, async (req, res) => {
     const fresh = await tx.one("SELECT status FROM listings WHERE id = ? FOR UPDATE", [listing.id]);
     if (!isActive(fresh)) throw new HttpError(400, "Bu ilan artık satılık değil");
     const row = await tx.one(
-      `SELECT id, status FROM purchase_requests WHERE listing_id = ? AND buyer_id = ?
-       ORDER BY created_at DESC LIMIT 1`,
+      `SELECT r.id, r.status, ${REOPENED} AS reopened FROM purchase_requests r
+       WHERE r.listing_id = ? AND r.buyer_id = ? ORDER BY r.created_at DESC LIMIT 1`,
       [listing.id, req.user.id]
     );
-    if (row) return row;
+    if (row && !row.reopened) return row;
     await tx.run("INSERT INTO purchase_requests SET ?", [
       {
         id,
@@ -138,7 +142,9 @@ router.post("/listings/:id/purchase-request", requireUser, async (req, res) => {
 });
 
 const REQUEST_SQL = `
-  SELECT r.*, l.title, l.images, b.name AS buyer_name, s.name AS seller_name
+  SELECT r.*, l.title, l.images, b.name AS buyer_name, s.name AS seller_name,
+    (SELECT o.price FROM offers o WHERE o.listing_id = r.listing_id AND o.buyer_id = r.buyer_id
+     AND o.status = 'accepted' ORDER BY o.seq DESC LIMIT 1) AS agreed_price
   FROM purchase_requests r JOIN listings l ON l.id = r.listing_id
   JOIN users b ON b.id = r.buyer_id JOIN users s ON s.id = r.seller_id`;
 
@@ -154,6 +160,7 @@ router.get("/purchases/seller/pending", requireUser, async (req, res) => {
       listingTitle: r.title,
       buyerId: r.buyer_id,
       buyerName: r.buyer_name,
+      agreedPrice: r.agreed_price,
       status: r.status,
       createdAt: r.created_at,
     }))
@@ -167,6 +174,7 @@ const buyerItem = (r) => ({
   listingImage: firstImage(r.images),
   sellerId: r.seller_id,
   sellerName: r.seller_name,
+  agreedPrice: r.agreed_price,
 });
 
 router.get("/purchases/buyer/pending-confirmations", requireUser, async (req, res) => {
@@ -208,6 +216,7 @@ async function finalizeSale(tx, request) {
      WHERE listing_id = ? AND status = 'active' AND ends_at > ?`,
     [now, now, request.listing_id, now]
   );
+  await closeOffers(tx, request.listing_id);
 }
 
 const decline = (tx, request) =>

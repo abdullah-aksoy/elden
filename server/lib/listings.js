@@ -58,6 +58,16 @@ async function findOwnListing(rawId, user, detail) {
   return listing;
 }
 
+const formatPrice = (price) => `${price.toLocaleString("tr-TR")} ₺`;
+
+/** Bekleyen teklifleri kapatır. `from` verilirse yalnızca o fiyat ve üstündekiler, anlaşılmış olanlar dahil. */
+const closeOffers = (tx, listingId, from = null) =>
+  tx.run(
+    `UPDATE offers SET status = 'cancelled', updated_at = ?
+     WHERE listing_id = ? AND ${from === null ? "status = 'pending'" : "status IN ('pending', 'accepted') AND price >= ?"}`,
+    [new Date(), listingId, ...(from === null ? [] : [from])]
+  );
+
 /** İlanı satıştan çeker: bekleyen satın alma talepleri de kapanır. */
 async function closeListing(tx, listingId, status) {
   const now = new Date();
@@ -67,10 +77,13 @@ async function closeListing(tx, listingId, status) {
      WHERE listing_id = ? AND status IN ('pending', 'pending_buyer_confirmation')`,
     [now, listingId]
   );
+  await closeOffers(tx, listingId);
 }
 
 module.exports = {
   closeListing,
+  closeOffers,
+  formatPrice,
   LISTING_SQL,
   listingOut,
   firstImage,

@@ -73,6 +73,8 @@ function createApp() {
   api.use(require("./routes/users"));
   api.use(require("./routes/questions"));
   api.use(require("./routes/purchases"));
+  api.use(require("./routes/offers"));
+  api.use(require("./routes/alerts"));
   api.use("/admin", require("./routes/admin"));
   api.use("/listings", require("./routes/listings"));
   api.use(() => {
