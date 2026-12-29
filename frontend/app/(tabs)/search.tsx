@@ -589,7 +589,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   conditionChip: {
-    width: '48%',
+    // Sabit yüzde yerine esneyen genişlik: kaydırma çubuğu paneli daraltınca da iki sütun kalır.
+    flexBasis: '40%',
+    flexGrow: 1,
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 12,
