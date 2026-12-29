@@ -14,25 +14,10 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { API_BASE_URL } from '../../src/services/api';
+import { errorMessage } from '../../src/lib/errors';
 import { Logo } from '../../src/components/Logo';
+import { setReturnTo } from '../../src/lib/useRequireLogin';
 import { colors } from '../../src/theme';
-
-function loginErrorMessage(err: unknown): string {
-  const e = err as { response?: { status?: number; data?: { detail?: unknown } }; code?: string; message?: string };
-  if (e?.response?.status === 401) {
-    return 'E-posta veya şifre hatalı.';
-  }
-  const detail = e?.response?.data?.detail;
-  if (typeof detail === 'string') return detail;
-  if (Array.isArray(detail) && detail[0] && typeof (detail[0] as { msg?: string }).msg === 'string') {
-    return (detail as { msg: string }[]).map((x) => x.msg).join(' ');
-  }
-  if (e?.code === 'ERR_NETWORK' || e?.message === 'Network Error') {
-    return `Bağlantı kurulamadı. API: ${API_BASE_URL}`;
-  }
-  return 'Giriş yapılamadı. Tekrar deneyin.';
-}
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -55,10 +40,15 @@ export default function LoginScreen() {
     try {
       await login(email.toLowerCase().trim(), password);
     } catch (err) {
-      setErrorText(loginErrorMessage(err));
+      setErrorText(errorMessage(err, 'Giriş yapılamadı. Tekrar deneyin.'));
     } finally {
       setLoading(false);
     }
+  };
+
+  const browseAsGuest = () => {
+    setReturnTo(null);
+    router.replace('/(tabs)/home');
   };
 
   const onChangeEmail = useCallback((t: string) => {
@@ -149,6 +139,10 @@ export default function LoginScreen() {
           >
             <Text style={styles.registerButtonText}>Hesap Oluştur</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity style={styles.guestLink} onPress={browseAsGuest}>
+            <Text style={styles.forgotLinkText}>Üye olmadan ilanlara bak</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -156,6 +150,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  guestLink: { minHeight: 44, marginTop: 12, alignItems: 'center', justifyContent: 'center' },
   container: {
     flex: 1,
     backgroundColor: colors.surface,

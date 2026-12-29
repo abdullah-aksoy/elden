@@ -14,26 +14,8 @@ import { useRouter } from 'expo-router';
 import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { API_BASE_URL } from '../../src/services/api';
+import { errorMessage } from '../../src/lib/errors';
 import { colors } from '../../src/theme';
-
-function registerErrorMessage(err: unknown): string {
-  const e = err as { response?: { status?: number; data?: { detail?: unknown } }; code?: string; message?: string };
-  const detail = e?.response?.data?.detail;
-  if (typeof detail === 'string') {
-    if (detail.toLowerCase().includes('already') || detail.includes('kayıtlı')) {
-      return 'Bu e-posta adresi zaten kayıtlı.';
-    }
-    return detail;
-  }
-  if (Array.isArray(detail) && detail[0] && typeof (detail[0] as { msg?: string }).msg === 'string') {
-    return (detail as { msg: string }[]).map((x) => x.msg).join(' ');
-  }
-  if (e?.code === 'ERR_NETWORK' || e?.message === 'Network Error') {
-    return `Bağlantı kurulamadı. API: ${API_BASE_URL}`;
-  }
-  return 'Kayıt oluşturulamadı. Tekrar deneyin.';
-}
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -84,7 +66,7 @@ export default function RegisterScreen() {
           // fall through to show original error
         }
       }
-      setErrorText(registerErrorMessage(err));
+      setErrorText(errorMessage(err, 'Kayıt oluşturulamadı. Tekrar deneyin.'));
     } finally {
       setLoading(false);
     }

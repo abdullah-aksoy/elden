@@ -23,6 +23,7 @@ async function startTestServer() {
     DB_PASSWORD: process.env.TEST_DB_PASSWORD ?? "devpass",
     DB_NAME: dbName,
     SMTP_HOST: "",
+    ADMIN_EMAILS: "yonetici@example.com",
     PAYTR_MERCHANT_ID: "1",
     PAYTR_MERCHANT_KEY: "test-key",
     PAYTR_MERCHANT_SALT: "test-salt",

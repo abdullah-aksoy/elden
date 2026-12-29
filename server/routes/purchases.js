@@ -3,6 +3,7 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
+const { assertNotBlocked } = require("../lib/blocks");
 const { notify } = require("../lib/events");
 const { HttpError, body, checkId, newId } = require("../lib/http");
 const { firstImage, findListing, findOwnListing, isActive } = require("../lib/listings");
@@ -10,15 +11,14 @@ const { push } = require("../lib/push");
 
 /** Satın alma talebi, satıcının alıcı seçmesi ve onay adımları. */
 const router = Router();
-router.use(["/listings", "/purchases"], requireUser);
 
 const OPEN = ["pending", "pending_buyer_confirmation"];
 
-router.get("/listings/:id/my-purchase", async (req, res) => {
+router.get("/listings/:id/my-purchase", requireUser, async (req, res) => {
   const row = await db.one(
     `SELECT id, status, rating_submitted FROM purchase_requests
      WHERE listing_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`,
-    [checkId(req.params.id, "Invalid listing ID"), req.user.id]
+    [checkId(req.params.id, "Geçersiz bağlantı"), req.user.id]
   );
   res.json({
     status: row?.status ?? "none",
@@ -27,7 +27,7 @@ router.get("/listings/:id/my-purchase", async (req, res) => {
   });
 });
 
-router.get("/listings/:id/message-partners", async (req, res) => {
+router.get("/listings/:id/message-partners", requireUser, async (req, res) => {
   const listing = await findListing(req.params.id);
   if (listing.seller_id !== req.user.id) throw new HttpError(403, "Yalnızca ilan sahibi görebilir");
   const rows = await db.all(
@@ -42,7 +42,7 @@ router.get("/listings/:id/message-partners", async (req, res) => {
   );
 });
 
-router.post("/listings/:id/initiate-sold-to", async (req, res) => {
+router.post("/listings/:id/initiate-sold-to", requireUser, async (req, res) => {
   const buyerId = checkId(body(req).source.buyerId, "Geçersiz ID");
   const listing = await findOwnListing(req.params.id, req.user, "Geçersiz ID");
   if (!isActive(listing)) throw new HttpError(400, "İlan aktif değil");
@@ -93,11 +93,12 @@ const EXISTING_MESSAGES = {
   confirmed: "Zaten onaylandı",
 };
 
-router.post("/listings/:id/purchase-request", async (req, res) => {
+router.post("/listings/:id/purchase-request", requireUser, async (req, res) => {
   const listing = await findListing(req.params.id);
   if (listing.seller_id === req.user.id) {
     throw new HttpError(400, "Kendi ilanınız için talep oluşturamazsınız");
   }
+  await assertNotBlocked(req.user.id, listing.seller_id);
   const id = newId();
   const existing = await db.tx(async (tx) => {
     // İlan kilitlenir: çift tıklama iki talep oluşturmaz.
@@ -141,7 +142,7 @@ const REQUEST_SQL = `
   FROM purchase_requests r JOIN listings l ON l.id = r.listing_id
   JOIN users b ON b.id = r.buyer_id JOIN users s ON s.id = r.seller_id`;
 
-router.get("/purchases/seller/pending", async (req, res) => {
+router.get("/purchases/seller/pending", requireUser, async (req, res) => {
   const rows = await db.all(
     `${REQUEST_SQL} WHERE r.seller_id = ? AND r.status = 'pending' ORDER BY r.created_at DESC LIMIT 100`,
     [req.user.id]
@@ -168,7 +169,7 @@ const buyerItem = (r) => ({
   sellerName: r.seller_name,
 });
 
-router.get("/purchases/buyer/pending-confirmations", async (req, res) => {
+router.get("/purchases/buyer/pending-confirmations", requireUser, async (req, res) => {
   const rows = await db.all(
     `${REQUEST_SQL} WHERE r.buyer_id = ? AND r.status = 'pending_buyer_confirmation'
      ORDER BY r.created_at DESC LIMIT 50`,
@@ -177,7 +178,7 @@ router.get("/purchases/buyer/pending-confirmations", async (req, res) => {
   res.json(rows.map((r) => ({ ...buyerItem(r), createdAt: r.created_at })));
 });
 
-router.get("/purchases/buyer/history", async (req, res) => {
+router.get("/purchases/buyer/history", requireUser, async (req, res) => {
   const rows = await db.all(
     `${REQUEST_SQL} WHERE r.buyer_id = ? AND r.status = 'confirmed'
      ORDER BY r.updated_at DESC LIMIT 100`,
@@ -215,7 +216,7 @@ const decline = (tx, request) =>
     request.id,
   ]);
 
-for (const { path, owner, from, wrongState, apply, message } of [
+for (const { path, owner, from, wrongState, apply, message, result } of [
   {
     path: "confirm",
     owner: "seller_id",
@@ -223,6 +224,7 @@ for (const { path, owner, from, wrongState, apply, message } of [
     wrongState: "Talep artık beklemede değil",
     apply: finalizeSale,
     message: "Satın alma onaylandı, ilan satıldı olarak işaretlendi",
+    result: "Satıcı talebinizi onayladı",
   },
   {
     path: "decline",
@@ -231,6 +233,7 @@ for (const { path, owner, from, wrongState, apply, message } of [
     wrongState: "Talep artık beklemede değil",
     apply: decline,
     message: "Talep reddedildi",
+    result: "Satıcı talebinizi reddetti",
   },
   {
     path: "buyer-confirm-sold",
@@ -239,6 +242,7 @@ for (const { path, owner, from, wrongState, apply, message } of [
     wrongState: "Onaylanacak satıcı talebi yok",
     apply: finalizeSale,
     message: "Satış onaylandı, ilan satıldı olarak işaretlendi",
+    result: "Alıcı satışı onayladı",
   },
   {
     path: "buyer-reject-sold",
@@ -247,13 +251,14 @@ for (const { path, owner, from, wrongState, apply, message } of [
     wrongState: "Bu talep reddedilemez",
     apply: decline,
     message: "Satış onayı reddedildi",
+    result: "Alıcı satışı reddetti",
   },
 ]) {
-  router.post(`/purchases/:id/${path}`, async (req, res) => {
-    const id = checkId(req.params.id, "Invalid request ID");
+  router.post(`/purchases/:id/${path}`, requireUser, async (req, res) => {
+    const id = checkId(req.params.id, "Geçersiz bağlantı");
     const found = await db.one("SELECT * FROM purchase_requests WHERE id = ?", [id]);
     if (!found) throw new HttpError(404, "Talep bulunamadı");
-    if (found[owner] !== req.user.id) throw new HttpError(403, "Not authorized");
+    if (found[owner] !== req.user.id) throw new HttpError(403, "Bu işlem için yetkiniz yok");
     await db.tx(async (tx) => {
       await tx.one("SELECT id FROM listings WHERE id = ? FOR UPDATE", [found.listing_id]);
       const request = await tx.one("SELECT * FROM purchase_requests WHERE id = ? FOR UPDATE", [id]);
@@ -261,6 +266,11 @@ for (const { path, owner, from, wrongState, apply, message } of [
       await apply(tx, request);
     });
     notify(found.buyer_id, { type: "refresh_buyer_sales" });
+    const { title } = await db.one("SELECT title FROM listings WHERE id = ?", [found.listing_id]);
+    const other = owner === "seller_id" ? found.buyer_id : found.seller_id;
+    const text = `${result}: ${title.slice(0, 90)}`;
+    notify(other, { type: "purchase_update", listingId: found.listing_id, text });
+    push(other, "Satış", text, { type: "purchase_update", listingId: found.listing_id });
     res.json({ message });
   });
 }

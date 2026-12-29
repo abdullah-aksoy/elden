@@ -44,20 +44,32 @@ const listingOut = (row) => ({
 
 const firstImage = (images) => parseJson(images)?.[0] ?? null;
 
-async function findListing(rawId, detail = "Invalid listing ID") {
+async function findListing(rawId, detail = "Geçersiz bağlantı") {
   const id = checkId(rawId, detail);
   const listing = await db.one("SELECT * FROM listings WHERE id = ?", [id]);
-  if (!listing) throw new HttpError(404, "Listing not found");
+  if (!listing) throw new HttpError(404, "İlan bulunamadı");
   return listing;
 }
 
 async function findOwnListing(rawId, user, detail) {
   const listing = await findListing(rawId, detail);
-  if (listing.seller_id !== user.id) throw new HttpError(403, "Not authorized");
+  if (listing.seller_id !== user.id) throw new HttpError(403, "Bu işlem için yetkiniz yok");
   return listing;
 }
 
+/** İlanı satıştan çeker: bekleyen satın alma talepleri de kapanır. */
+async function closeListing(tx, listingId, status) {
+  const now = new Date();
+  await tx.run("UPDATE listings SET status = ?, updated_at = ? WHERE id = ?", [status, now, listingId]);
+  await tx.run(
+    `UPDATE purchase_requests SET status = 'declined', updated_at = ?
+     WHERE listing_id = ? AND status IN ('pending', 'pending_buyer_confirmation')`,
+    [now, listingId]
+  );
+}
+
 module.exports = {
+  closeListing,
   LISTING_SQL,
   listingOut,
   firstImage,

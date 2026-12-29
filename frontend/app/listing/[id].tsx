@@ -25,9 +25,15 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { listingAPI, reportAPI, ratingAPI, purchaseAPI, paytrAPI, questionAPI } from '../../src/services/api';
+import * as ImagePicker from 'expo-image-picker';
+import { listingAPI, ratingAPI, purchaseAPI, paytrAPI, questionAPI, storyAPI } from '../../src/services/api';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { Listing, MessagePartner, MyPurchaseState } from '../../src/types';
+import { ReportModal } from '../../src/components/ReportModal';
+import { confirmAction } from '../../src/lib/confirm';
+import { errorMessage } from '../../src/lib/errors';
+import { UploadError, uploadStoryVideo } from '../../src/lib/uploads';
+import { useRequireLogin } from '../../src/lib/useRequireLogin';
+import { BoostPackage, Listing, MessagePartner, MyPurchaseState } from '../../src/types';
 import { requestBuyerSaleNotificationsRefresh } from '../../src/lib/buyerSaleNotificationEvents';
 import { DesktopGallery, DesktopImageViewer } from '../../src/components/DesktopGallery';
 import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop } from '../../src/lib/responsive';
@@ -37,20 +43,11 @@ import { isAxiosError } from 'axios';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { colors } from '../../src/theme';
 
-function fastApiErrorMessage(err: unknown, fallback: string): string {
-  if (!isAxiosError(err)) return fallback;
-  const data = err.response?.data as { detail?: unknown } | undefined;
-  const d = data?.detail;
-  if (typeof d === 'string' && d.trim()) return d.trim();
-  if (Array.isArray(d))
-    return (
-      d
-        .map((x: { msg?: string }) => (typeof x?.msg === 'string' ? x.msg : ''))
-        .filter(Boolean)
-        .join(' ') || fallback
-    );
-  return fallback;
-}
+const BOOST_SCOPES = {
+  category: { icon: 'pricetag-outline', text: 'Kendi kategorisinde üstte görünür' },
+  city: { icon: 'location-outline', text: 'Şehrinde arayanlara üstte görünür' },
+  global: { icon: 'globe-outline', text: "Tüm Türkiye'de üstte görünür" },
+} as const;
 
 export default function ListingDetailScreen() {
   const { id: idParam } = useLocalSearchParams<{ id: string }>();
@@ -62,6 +59,10 @@ export default function ListingDetailScreen() {
   const [imageViewerIndex, setImageViewerIndex] = useState(0);
   const [publishedBanner, setPublishedBanner] = useState(false);
   const { user } = useAuth();
+  const requireLogin = useRequireLogin();
+  const [reportVisible, setReportVisible] = useState(false);
+  const [storyBusy, setStoryBusy] = useState(false);
+  const [boostPackages, setBoostPackages] = useState<BoostPackage[]>([]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -132,10 +133,6 @@ export default function ListingDetailScreen() {
   }, [listing?.id, loadQuestions]);
 
   const submitAsk = async () => {
-    if (!user) {
-      router.push('/auth/login');
-      return;
-    }
     const t = String(askText || '').trim();
     if (t.length < 2) {
       Alert.alert('Hata', 'Soru çok kısa.');
@@ -150,7 +147,7 @@ export default function ListingDetailScreen() {
       void loadQuestions();
       Alert.alert('Başarılı', 'Soru gönderildi.');
     } catch (e) {
-      Alert.alert('Hata', fastApiErrorMessage(e, 'Soru gönderilemedi.'));
+      Alert.alert('Hata', errorMessage(e, 'Soru gönderilemedi.'));
     } finally {
       setAskBusy(false);
     }
@@ -173,7 +170,7 @@ export default function ListingDetailScreen() {
       void loadQuestions();
       Alert.alert('Başarılı', 'Cevap gönderildi.');
     } catch (e) {
-      Alert.alert('Hata', fastApiErrorMessage(e, 'Cevap gönderilemedi.'));
+      Alert.alert('Hata', errorMessage(e, 'Cevap gönderilemedi.'));
     } finally {
       setAnswerBusy(false);
     }
@@ -185,7 +182,7 @@ export default function ListingDetailScreen() {
         await questionAPI.delete(questionId);
         void loadQuestions();
       } catch (e) {
-        Alert.alert('Hata', fastApiErrorMessage(e, 'Soru silinemedi.'));
+        Alert.alert('Hata', errorMessage(e, 'Soru silinemedi.'));
       }
     };
     if (Platform.OS === 'web') {
@@ -208,7 +205,7 @@ export default function ListingDetailScreen() {
       boostMerchantOidRef.current = data.merchantOid;
       setBoostUrl(`https://www.paytr.com/odeme/guvenli/${token}`);
     } catch (e) {
-      Alert.alert('Hata', fastApiErrorMessage(e, 'Ödeme başlatılamadı.'));
+      Alert.alert('Hata', errorMessage(e, 'Ödeme başlatılamadı.'));
     } finally {
       setBoostBusy(false);
     }
@@ -224,7 +221,7 @@ export default function ListingDetailScreen() {
       } catch (e) {
         // 403: canlı modda öne çıkarmayı PayTR bildirimi açar.
         if (!isAxiosError(e) || e.response?.status !== 403) {
-          Alert.alert('Hata', fastApiErrorMessage(e, 'Öne çıkarma onaylanamadı.'));
+          Alert.alert('Hata', errorMessage(e, 'Öne çıkarma onaylanamadı.'));
           boostPayHandledRef.current = false;
           return;
         }
@@ -319,6 +316,15 @@ export default function ListingDetailScreen() {
     };
   }, [askModalVisible, answerModalVisible]);
 
+  const canBoost = !!user && !!listing && listing.sellerId === user.id && listing.status === 'aktif';
+  useEffect(() => {
+    if (!canBoost) return;
+    paytrAPI.getPackages().then(
+      ({ data }) => setBoostPackages(data.enabled ? data.packages : []),
+      () => undefined,
+    );
+  }, [canBoost]);
+
   // Tarayıcı sekmesinde ilanın adı görünsün.
   useFocusEffect(
     useCallback(() => {
@@ -359,7 +365,7 @@ export default function ListingDetailScreen() {
   }, [listing?.id]);
 
   const handleFavorite = async () => {
-    if (!listing) return;
+    if (!listing || !requireLogin()) return;
     try {
       if (listing.isFavorited) {
         await listingAPI.removeFavorite(listing.id);
@@ -377,7 +383,7 @@ export default function ListingDetailScreen() {
   };
 
   const handleContact = () => {
-    if (!listing) return;
+    if (!listing || !requireLogin()) return;
     if (listing.sellerId === user?.id) {
       Alert.alert('Bilgi', 'Bu sizin ilanınız');
       return;
@@ -534,9 +540,15 @@ export default function ListingDetailScreen() {
       const url = listing?.id ? `${base}/listing/${listing.id}` : '';
       const title = String(listing?.title || '').trim();
       const msg = `${title ? title + ' - ' : ''}${priceText} TL${url ? `\n${url}` : ''}`.trim();
+      if (Platform.OS === 'web' && !navigator.share) {
+        await navigator.clipboard.writeText(url);
+        Alert.alert('Bağlantı kopyalandı', 'İstediğiniz yere yapıştırıp paylaşabilirsiniz.');
+        return;
+      }
       await Share.share({
-        message: msg,
-        ...(url ? { url } : {}),
+        // Web'de adres ayrı alanda gider; metinde de olursa iki kez görünür.
+        message: Platform.OS === 'web' ? msg.replace(`\n${url}`, '') : msg,
+        ...(url && Platform.OS === 'web' ? { url } : {}),
       });
     } catch (error) {
       console.error('Share error:', error);
@@ -544,32 +556,41 @@ export default function ListingDetailScreen() {
   };
 
   const handleReport = () => {
-    Alert.alert('Şikayetiniz', 'Lütfen şikayet nedeninizi seçin', [
-      {
-        text: 'Yanıltıcı bilgi',
-        onPress: () => submitReport('Yanıltıcı bilgi'),
-      },
-      {
-        text: 'Uygunsuz içerik',
-        onPress: () => submitReport('Uygunsuz içerik'),
-      },
-      {
-        text: 'Dolandırıcılık',
-        onPress: () => submitReport('Dolandırıcılık'),
-      },
-      { text: 'İptal', style: 'cancel' },
-    ]);
+    if (requireLogin()) setReportVisible(true);
   };
 
-  const submitReport = async (reason: string) => {
+  const handlePurchaseRequest = () =>
+    confirmAction(
+      'Satın alma isteği',
+      'Satıcıya bu ürünü almak istediğiniz bildirilir. Satıcı onaylarsa ilan satıldı olarak işaretlenir. Ödeme ve teslimatı aranızda konuşursunuz.',
+      {
+        text: 'İsteği gönder',
+        onPress: () => {
+          if (!listing) return;
+          setPurchaseBusy(true);
+          listingAPI
+            .createPurchaseRequest(listing.id)
+            .then(fetchMyPurchase)
+            .catch((e) => Alert.alert('Hata', errorMessage(e, 'İstek gönderilemedi.')))
+            .finally(() => setPurchaseBusy(false));
+        },
+      },
+    );
+
+  const shareStory = async () => {
+    if (!listing) return;
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 30 });
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    setStoryBusy(true);
     try {
-      await reportAPI.create({
-        listingId: id,
-        reason,
-      });
-      Alert.alert('Teşekkürler', 'Şikayetiniz alındı ve incelenecek');
-    } catch {
-      Alert.alert('Hata', 'Bir hata oluştu');
+      const videoUrl = await uploadStoryVideo(asset);
+      await storyAPI.create(listing.id, videoUrl);
+      Alert.alert('Hikâyeniz yayında', 'Ana sayfada 24 saat görünür.');
+    } catch (e) {
+      Alert.alert('Hata', e instanceof UploadError ? e.message : errorMessage(e, 'Hikâye paylaşılamadı.'));
+    } finally {
+      setStoryBusy(false);
     }
   };
 
@@ -736,7 +757,7 @@ export default function ListingDetailScreen() {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Soru - Cevap</Text>
           {!isOwner ? (
-            <TouchableOpacity style={styles.sectionBtn} onPress={() => setAskModalVisible(true)} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.sectionBtn} onPress={() => requireLogin() && setAskModalVisible(true)} activeOpacity={0.85}>
               <Text style={styles.sectionBtnText} allowFontScaling={false}>
                 Sor
               </Text>
@@ -845,50 +866,68 @@ export default function ListingDetailScreen() {
   const actions = isOwner ? (
     <View style={isDesktop ? styles.footerDesktop : [styles.footer, { paddingBottom: 16 + insets.bottom }]}>
       {isActive ? (
-        <TouchableOpacity
-          style={[styles.outlineButton, partnersLoading && styles.buttonDisabled]}
-          onPress={handleMarkSold}
-          disabled={partnersLoading}
-        >
-          {partnersLoading ? (
-            <ActivityIndicator color={colors.brand} />
-          ) : (
-            <>
-              <Ionicons name="checkmark-done-outline" size={20} color={colors.brand} />
-              <Text style={styles.outlineButtonText}>Satıldı olarak işaretle</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      ) : null}
-      {isActive ? (
-        <TouchableOpacity
-          style={[styles.contactButton, isActive && styles.contactButtonTightTop]}
-          onPress={() => router.push(editListingHref(listing.id))}
-        >
-          <Ionicons name="create-outline" size={20} color={colors.surface} />
-          <Text style={styles.contactButtonText}>İlanı düzenle</Text>
-        </TouchableOpacity>
+        <>
+          <View style={styles.footerRow}>
+            <TouchableOpacity
+              style={[styles.footerHalf, styles.contactButton]}
+              onPress={() => router.push(editListingHref(listing.id))}
+            >
+              <Ionicons name="create-outline" size={20} color={colors.surface} />
+              <Text style={styles.contactButtonText}>Düzenle</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.footerHalf, styles.secondaryCta, partnersLoading && styles.buttonDisabled]}
+              onPress={handleMarkSold}
+              disabled={partnersLoading}
+            >
+              {partnersLoading ? (
+                <ActivityIndicator color={colors.brand} />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-done-outline" size={20} color={colors.brand} />
+                  <Text style={styles.secondaryCtaText}>Satıldı</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+          <View style={[styles.footerRow, { marginTop: 10 }]}>
+            <TouchableOpacity
+              style={[styles.footerHalf, styles.secondaryCta, storyBusy && styles.buttonDisabled]}
+              onPress={() => void shareStory()}
+              disabled={storyBusy}
+            >
+              {storyBusy ? (
+                <ActivityIndicator color={colors.brand} />
+              ) : (
+                <>
+                  <Ionicons name="videocam-outline" size={20} color={colors.brand} />
+                  <Text style={styles.secondaryCtaText}>Hikâye paylaş</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            {boostPackages.length > 0 ? (
+              <TouchableOpacity
+                style={[styles.footerHalf, styles.secondaryCta, boostBusy && styles.buttonDisabled]}
+                onPress={() => {
+                  boostMerchantOidRef.current = null;
+                  boostPayHandledRef.current = false;
+                  setBoostUrl(null);
+                  setBoostModalVisible(true);
+                }}
+                disabled={boostBusy}
+              >
+                <Ionicons name="rocket-outline" size={20} color={colors.brand} />
+                <Text style={styles.secondaryCtaText}>Öne çıkar</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </>
       ) : (
         <View style={[styles.footerDisabled, { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
           <Ionicons name="lock-closed-outline" size={20} color={colors.muted} />
           <Text style={[styles.footerDisabledText, { marginLeft: 6 }]}>Düzenleme kapalı</Text>
         </View>
       )}
-      {isActive ? (
-        <TouchableOpacity
-          style={[styles.outlineButton, boostBusy && styles.buttonDisabled]}
-          onPress={() => {
-            boostMerchantOidRef.current = null;
-            boostPayHandledRef.current = false;
-            setBoostUrl(null);
-            setBoostModalVisible(true);
-          }}
-          disabled={boostBusy}
-        >
-          <Ionicons name="rocket-outline" size={20} color={colors.brand} />
-          <Text style={styles.outlineButtonText}>Öne çıkar</Text>
-        </TouchableOpacity>
-      ) : null}
     </View>
   ) : (
     <View style={isDesktop ? styles.footerDesktop : [styles.footer, { paddingBottom: 16 + insets.bottom }]}>
@@ -939,10 +978,22 @@ export default function ListingDetailScreen() {
               ) : null}
             </View>
           ) : (
-            <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
-              <Ionicons name="chatbubble" size={20} color={colors.surface} />
-              <Text style={styles.contactButtonText}>Satıcıya yaz</Text>
-            </TouchableOpacity>
+            <View style={styles.footerRow}>
+              <TouchableOpacity style={[styles.footerHalf, styles.contactButton]} onPress={handleContact}>
+                <Ionicons name="chatbubble" size={20} color={colors.surface} />
+                <Text style={styles.contactButtonText}>Satıcıya yaz</Text>
+              </TouchableOpacity>
+              {isActive && myPurchase?.status === 'none' ? (
+                <TouchableOpacity
+                  style={[styles.footerHalf, styles.secondaryCta, purchaseBusy && styles.buttonDisabled]}
+                  onPress={handlePurchaseRequest}
+                  disabled={purchaseBusy}
+                >
+                  <Ionicons name="bag-handle-outline" size={20} color={colors.brand} />
+                  <Text style={styles.secondaryCtaText}>Satın al</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           )}
           {myPurchase?.status === 'pending_buyer_confirmation' ? (
             <TouchableOpacity
@@ -978,10 +1029,12 @@ export default function ListingDetailScreen() {
           <Ionicons name="share-outline" size={18} color={colors.ink} />
           <Text style={styles.desktopToolText}>Paylaş</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.desktopToolButton} onPress={handleReport}>
-          <Ionicons name="flag-outline" size={18} color={colors.ink} />
-          <Text style={styles.desktopToolText}>Şikayet et</Text>
-        </TouchableOpacity>
+        {isOwner ? null : (
+          <TouchableOpacity style={styles.desktopToolButton} onPress={handleReport}>
+            <Ionicons name="flag-outline" size={18} color={colors.ink} />
+            <Text style={styles.desktopToolText}>Şikâyet et</Text>
+          </TouchableOpacity>
+        )}
       </View>
       <View style={styles.desktopColumns}>
         <View style={styles.desktopMain}>
@@ -1057,9 +1110,11 @@ export default function ListingDetailScreen() {
               <TouchableOpacity style={styles.headerButton} onPress={handleShare}>
                 <Ionicons name="share-outline" size={24} color={colors.ink} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.headerButton} onPress={handleReport}>
-                <Ionicons name="flag-outline" size={24} color={colors.ink} />
-              </TouchableOpacity>
+              {isOwner ? null : (
+                <TouchableOpacity style={styles.headerButton} onPress={handleReport} accessibilityLabel="Şikâyet et">
+                  <Ionicons name="flag-outline" size={24} color={colors.ink} />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 
@@ -1120,6 +1175,8 @@ export default function ListingDetailScreen() {
       )}
 
       {isDesktop ? null : actions}
+
+      <ReportModal listingId={listing.id} visible={reportVisible} onClose={() => setReportVisible(false)} />
 
       <Modal visible={askModalVisible} animationType="fade" transparent>
         <Pressable style={[styles.modalBackdrop, isDesktop && styles.modalBackdropDesktop]} onPress={() => Keyboard.dismiss()}>
@@ -1272,44 +1329,26 @@ export default function ListingDetailScreen() {
             ) : (
               <>
                 <View style={styles.boostOptions}>
-                  <TouchableOpacity
-                    style={[styles.boostOption, boostBusy && styles.buttonDisabled]}
-                    onPress={() => void startBoost('boost_1h_category')}
-                    disabled={boostBusy}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.boostOptionTop}>
-                      <Ionicons name="time-outline" size={18} color={colors.brand} />
-                      <Text style={styles.boostOptionTitle}>1 saat</Text>
-                    </View>
-                    <Text style={styles.boostOptionSub}>Kategoride öne çık</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.boostOption, boostBusy && styles.buttonDisabled]}
-                    onPress={() => void startBoost('boost_24h_city')}
-                    disabled={boostBusy}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.boostOptionTop}>
-                      <Ionicons name="location-outline" size={18} color={colors.brand} />
-                      <Text style={styles.boostOptionTitle}>24 saat</Text>
-                    </View>
-                    <Text style={styles.boostOptionSub}>Şehirde öne çık</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.boostOption, boostBusy && styles.buttonDisabled]}
-                    onPress={() => void startBoost('boost_7d_global')}
-                    disabled={boostBusy}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.boostOptionTop}>
-                      <Ionicons name="globe-outline" size={18} color={colors.brand} />
-                      <Text style={styles.boostOptionTitle}>7 gün</Text>
-                    </View>
-                    <Text style={styles.boostOptionSub}>{"Tüm Türkiye'de öne çık"}</Text>
-                  </TouchableOpacity>
+                  {boostPackages.map((p) => (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={[styles.boostOption, boostBusy && styles.buttonDisabled]}
+                      onPress={() => void startBoost(p.id)}
+                      disabled={boostBusy}
+                      activeOpacity={0.85}
+                    >
+                      <View style={styles.boostOptionTop}>
+                        <Ionicons name={BOOST_SCOPES[p.scope].icon} size={18} color={colors.brand} />
+                        <Text style={styles.boostOptionTitle}>
+                          {p.hours % 24 ? `${p.hours} saat` : `${p.hours / 24} gün`}
+                        </Text>
+                        <Text style={[styles.boostOptionTitle, { marginLeft: 'auto' }]}>
+                          {(p.amountKurus / 100).toLocaleString('tr-TR')} ₺
+                        </Text>
+                      </View>
+                      <Text style={styles.boostOptionSub}>{BOOST_SCOPES[p.scope].text}</Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
               </>
             )}
@@ -1924,31 +1963,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   footerHalf: {
-    width: '48%',
+    flexGrow: 1,
+    flexBasis: '40%',
     borderRadius: 12,
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  outlineButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.brand,
-    borderRadius: 12,
-    height: 52,
-    gap: 8,
-  },
-  outlineButtonText: {
-    color: colors.brand,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  contactButtonTightTop: {
-    marginTop: 0,
   },
   contactButton: {
     flexDirection: 'row',

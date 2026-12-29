@@ -24,21 +24,10 @@ import { FORM_MAX_WIDTH, useIsDesktop } from '../../src/lib/responsive';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
 import { uploadImageToR2 } from '../../src/lib/uploads';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { CATEGORIES, CONDITIONS } from '../../src/lib/catalog';
+import { errorMessage } from '../../src/lib/errors';
 import { colors } from '../../src/theme';
 
-const CATEGORIES = [
-  'Elektronik',
-  'Ev & Yaşam',
-  'Moda & Aksesuar',
-  'Araç & Yedek Parça',
-  'Hobi & Oyun',
-  'Spor & Outdoor',
-  'Kitap & Müzik',
-  'Bebek & Çocuk',
-  'Diğer',
-];
-
-const CONDITIONS = ['yeni', 'az kullanılmış', 'kullanılmış', 'tamir edilmiş', 'tamir gerekli'];
 const MAX_PRICE = 1_000_000_000;
 
 function normalizePriceInput(raw: string): string {
@@ -109,7 +98,7 @@ export default function AddListingScreen() {
           mimeType: (asset as any).mimeType,
           fileName: (asset as any).fileName,
         });
-        setImages([...images, url]);
+        setImages((prev) => [...prev, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
         Alert.alert('Hata', `Resim yüklenemedi${info}`);
@@ -145,7 +134,7 @@ export default function AddListingScreen() {
           mimeType: (asset as any).mimeType,
           fileName: (asset as any).fileName,
         });
-        setImages([...images, url]);
+        setImages((prev) => [...prev, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
         Alert.alert('Hata', `Resim yüklenemedi${info}`);
@@ -272,8 +261,8 @@ export default function AddListingScreen() {
       setLoading(false);
       didNavigate = true;
       router.replace(`/listing/${newId}`);
-    } catch (error: any) {
-      Alert.alert('Hata', error.response?.data?.detail || 'Bir hata oluştu');
+    } catch (error) {
+      Alert.alert('Hata', errorMessage(error, 'İlan yayınlanamadı.'));
     } finally {
       if (!didNavigate) {
         setLoading(false);
@@ -355,7 +344,7 @@ export default function AddListingScreen() {
 
           <Text style={styles.sectionTitle}>Kategori</Text>
           <View style={styles.optionsGrid}>
-            {CATEGORIES.map((cat) => (
+            {CATEGORIES.map(({ value: cat }) => (
               <TouchableOpacity
                 key={cat}
                 style={[styles.optionChip, category === cat && styles.optionChipActive]}

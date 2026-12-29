@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { PAGE_MAX_WIDTH, PAGE_PADDING } from '../lib/responsive';
 import { useNavBadges } from '../lib/useNavBadges';
+import { useRequireLogin } from '../lib/useRequireLogin';
 import { Logo } from './Logo';
 import { colors } from '../theme';
 
@@ -23,6 +24,7 @@ export function DesktopHeader() {
   const pathname = usePathname();
   const params = useGlobalSearchParams<{ q?: string }>();
   const { user } = useAuth();
+  const requireLogin = useRequireLogin();
   const { messagesBadge, profileBadge } = useNavBadges(true);
   const q = pathname === '/search' ? String(params.q ?? '') : '';
   const [text, setText] = useState(q);
@@ -33,7 +35,7 @@ export function DesktopHeader() {
     router.navigate({ pathname: '/(tabs)/search', params: { q: value.trim() } });
 
   const onMessages = pathname === '/messages' || pathname.startsWith('/chat/');
-  const onProfile = pathname === '/profile' || pathname === '/edit-profile';
+  const onProfile = ['/profile', '/edit-profile', '/account', '/admin'].includes(pathname);
 
   return (
     <View style={styles.bar}>
@@ -63,6 +65,8 @@ export function DesktopHeader() {
           </TouchableOpacity>
         </View>
 
+        {user ? (
+        <>
         <TouchableOpacity
           style={styles.link}
           onPress={() => router.navigate('/(tabs)/messages')}
@@ -88,6 +92,13 @@ export function DesktopHeader() {
           </Text>
           <Badge value={profileBadge} />
         </TouchableOpacity>
+        </>
+        ) : (
+          <TouchableOpacity style={styles.link} onPress={requireLogin} accessibilityRole="link">
+            <Ionicons name="person-circle-outline" size={24} color={colors.ink} />
+            <Text style={styles.linkText}>Giriş yap</Text>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity
           style={styles.sell}

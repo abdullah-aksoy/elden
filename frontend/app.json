@@ -3,7 +3,7 @@
     "name": "Elden",
     "description": "İkinci el alım satım platformu — komşunuzdan güvenle alın, satın.",
     "slug": "ikinci-el",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ikinciel",
@@ -35,7 +35,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.aaksoyyyy.ikinciel",
-      "versionCode": 2
+      "versionCode": 3
     },
     "web": {
       "bundler": "metro",

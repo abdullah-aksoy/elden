@@ -2,10 +2,11 @@
 
 const { Router } = require("express");
 const { db, isDuplicate } = require("../db");
-const { requireUser } = require("../lib/auth");
-const { HttpError, body, checkId, newId } = require("../lib/http");
+const { optionalUser, requireUser } = require("../lib/auth");
+const { hasBlocked } = require("../lib/blocks");
+const { HttpError, body, checkId, newId, rateLimit } = require("../lib/http");
 const { storeImage } = require("../lib/storage");
-const { publicUserOut, userOut } = require("../lib/users");
+const { publicUserOut, refreshRating, userOut } = require("../lib/users");
 
 /** Profil, bildirim kaydı, değerlendirme ve şikâyet uçları. */
 const router = Router();
@@ -27,12 +28,40 @@ router.put("/users/profile", requireUser, async (req, res) => {
   res.json(userOut(await db.one("SELECT * FROM users WHERE id = ?", [req.user.id])));
 });
 
-router.get("/users/:id", async (req, res) => {
-  const user = await db.one("SELECT * FROM users WHERE id = ?", [
-    checkId(req.params.id, "Invalid user ID"),
+router.get("/users/blocked", requireUser, async (req, res) => {
+  const rows = await db.all(
+    `SELECT u.* FROM blocks b JOIN users u ON u.id = b.blocked_id
+     WHERE b.blocker_id = ? ORDER BY b.created_at DESC LIMIT 500`,
+    [req.user.id]
+  );
+  res.json(rows.map(publicUserOut));
+});
+
+router.post("/users/:id/block", requireUser, async (req, res) => {
+  const id = checkId(req.params.id);
+  if (id === req.user.id) throw new HttpError(400, "Kendinizi engelleyemezsiniz");
+  if (!(await db.one("SELECT id FROM users WHERE id = ?", [id]))) {
+    throw new HttpError(404, "Kullanıcı bulunamadı");
+  }
+  await db.run("INSERT IGNORE INTO blocks (blocker_id, blocked_id) VALUES (?, ?)", [req.user.id, id]);
+  res.json({ ok: true });
+});
+
+router.delete("/users/:id/block", requireUser, async (req, res) => {
+  await db.run("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?", [
+    req.user.id,
+    checkId(req.params.id),
   ]);
-  if (!user) throw new HttpError(404, "User not found");
-  res.json(publicUserOut(user));
+  res.json({ ok: true });
+});
+
+router.get("/users/:id", optionalUser, async (req, res) => {
+  const user = await db.one("SELECT * FROM users WHERE id = ?", [
+    checkId(req.params.id, "Geçersiz bağlantı"),
+  ]);
+  if (!user) throw new HttpError(404, "Kullanıcı bulunamadı");
+  const isBlocked = req.user ? await hasBlocked(req.user.id, user.id) : false;
+  res.json({ ...publicUserOut(user), isBlocked });
 });
 
 router.post("/push/register", requireUser, async (req, res) => {
@@ -61,10 +90,9 @@ router.post("/push/unregister", requireUser, async (req, res) => {
 
 router.post("/ratings", requireUser, async (req, res) => {
   const input = body(req);
-  const userId = checkId(input.source.userId, "Invalid user ID");
-  const listingId = input.source.listingId
-    ? checkId(input.source.listingId, "Invalid listing ID")
-    : null;
+  const userId = checkId(input.source.userId, "Geçersiz bağlantı");
+  // Puan yalnızca onaylanmış bir alışverişten sonra verilebilir.
+  const listingId = checkId(input.source.listingId, "Geçersiz ilan");
   const stars = input.num("rating", { required: true, min: 1, max: 5 });
   const comment = input.str("comment", { max: 2000 });
   if (userId === req.user.id) throw new HttpError(400, "Kendinizi değerlendiremezsiniz");
@@ -72,30 +100,20 @@ router.post("/ratings", requireUser, async (req, res) => {
   await db.tx(async (tx) => {
     // Kullanıcı satırı kilitlenir: aynı anda gelen puanlar ortalamayı bozmaz.
     if (!(await tx.one("SELECT id FROM users WHERE id = ? FOR UPDATE", [userId]))) {
-      throw new HttpError(404, "User not found");
+      throw new HttpError(404, "Kullanıcı bulunamadı");
     }
-    if (listingId) {
-      const purchase = await tx.one(
-        `SELECT id FROM purchase_requests WHERE listing_id = ? AND buyer_id = ? AND seller_id = ?
-         AND status = 'confirmed' AND rating_submitted = 0 LIMIT 1`,
-        [listingId, req.user.id, userId]
-      );
-      if (!purchase) {
-        throw new HttpError(400, "Bu ilan için onaylı satın alma yok veya zaten değerlendirildi");
-      }
-      await tx.run("UPDATE purchase_requests SET rating_submitted = 1, updated_at = ? WHERE id = ?", [
-        new Date(),
-        purchase.id,
-      ]);
-    } else if (
-      // NULL ilanlı kayıtlar benzersizlik anahtarına takılmaz; elle bakılır.
-      await tx.one(
-        "SELECT id FROM ratings WHERE user_id = ? AND reviewer_id = ? AND listing_id IS NULL",
-        [userId, req.user.id]
-      )
-    ) {
-      throw new HttpError(400, "Already rated");
+    const purchase = await tx.one(
+      `SELECT id FROM purchase_requests WHERE listing_id = ? AND buyer_id = ? AND seller_id = ?
+       AND status = 'confirmed' AND rating_submitted = 0 LIMIT 1`,
+      [listingId, req.user.id, userId]
+    );
+    if (!purchase) {
+      throw new HttpError(400, "Bu ilan için onaylı satın alma yok veya zaten değerlendirildi");
     }
+    await tx.run("UPDATE purchase_requests SET rating_submitted = 1, updated_at = ? WHERE id = ?", [
+      new Date(),
+      purchase.id,
+    ]);
     await tx
       .run("INSERT INTO ratings SET ?", [
         {
@@ -108,26 +126,18 @@ router.post("/ratings", requireUser, async (req, res) => {
         },
       ])
       .catch((err) => {
-        throw isDuplicate(err) ? new HttpError(400, "Already rated") : err;
+        throw isDuplicate(err) ? new HttpError(400, "Bu kullanıcıyı zaten değerlendirdiniz") : err;
       });
-    const stats = await tx.one(
-      "SELECT ROUND(AVG(rating), 1) AS average, COUNT(*) AS count FROM ratings WHERE user_id = ?",
-      [userId]
-    );
-    await tx.run("UPDATE users SET rating_average = ?, rating_count = ? WHERE id = ?", [
-      Number(stats.average),
-      stats.count,
-      userId,
-    ]);
+    await refreshRating(tx, userId);
   });
-  res.json({ message: "Rating created successfully" });
+  res.json({ message: "Değerlendirmeniz kaydedildi" });
 });
 
 router.get("/ratings/:userId", async (req, res) => {
   const rows = await db.all(
     `SELECT r.*, u.name AS reviewer_name FROM ratings r JOIN users u ON u.id = r.reviewer_id
      WHERE r.user_id = ? ORDER BY r.created_at DESC LIMIT 100`,
-    [checkId(req.params.userId, "Invalid user ID")]
+    [checkId(req.params.userId, "Geçersiz bağlantı")]
   );
   res.json(
     rows.map((r) => ({
@@ -147,7 +157,7 @@ router.get("/ratings/:userId", async (req, res) => {
 });
 
 router.post("/ratings/:id/reply", requireUser, async (req, res) => {
-  const id = checkId(req.params.id, "Invalid rating ID");
+  const id = checkId(req.params.id, "Geçersiz bağlantı");
   const text = body(req).str("text", { required: true, max: 2000 });
   const row = await db.one("SELECT user_id, reply_text FROM ratings WHERE id = ?", [id]);
   if (!row) throw new HttpError(404, "Değerlendirme bulunamadı");
@@ -160,18 +170,23 @@ router.post("/ratings/:id/reply", requireUser, async (req, res) => {
   res.json({ message: "Cevabınız kaydedildi" });
 });
 
-router.post("/reports", requireUser, async (req, res) => {
+router.post("/reports", rateLimit(10), requireUser, async (req, res) => {
   const input = body(req);
-  const listingId = checkId(input.source.listingId, "Invalid listing ID");
+  const listingId = checkId(input.source.listingId, "Geçersiz bağlantı");
   const reason = input.str("reason", { required: true, max: 200 });
   const description = input.str("description", { max: 2000 });
   if (!(await db.one("SELECT id FROM listings WHERE id = ?", [listingId]))) {
-    throw new HttpError(404, "Listing not found");
+    throw new HttpError(404, "İlan bulunamadı");
   }
+  const open = await db.one(
+    "SELECT id FROM reports WHERE listing_id = ? AND reporter_id = ? AND status = 'beklemede'",
+    [listingId, req.user.id]
+  );
+  if (open) throw new HttpError(400, "Bu ilanı zaten şikâyet ettiniz, inceleniyor");
   await db.run("INSERT INTO reports SET ?", [
     { id: newId(), listing_id: listingId, reporter_id: req.user.id, reason, description },
   ]);
-  res.json({ message: "Report submitted successfully" });
+  res.json({ message: "Şikâyetiniz alındı" });
 });
 
 module.exports = router;

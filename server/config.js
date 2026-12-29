@@ -59,6 +59,11 @@ const settings = {
     .split(",")
     .map((o) => o.trim())
     .filter(Boolean),
+  adminEmails: str("ADMIN_EMAILS")
+    .toLowerCase()
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean),
   smtp: {
     host: str("SMTP_HOST"),
     port: int("SMTP_PORT", 587),

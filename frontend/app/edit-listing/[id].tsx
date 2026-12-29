@@ -23,21 +23,10 @@ import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPic
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Listing } from '../../src/types';
 import { uploadImageToR2 } from '../../src/lib/uploads';
+import { CATEGORIES, CONDITIONS } from '../../src/lib/catalog';
+import { errorMessage } from '../../src/lib/errors';
 import { colors } from '../../src/theme';
 
-const CATEGORIES: { value: string; label: string }[] = [
-  { value: 'Elektronik', label: 'Elektronik' },
-  { value: 'Ev & Yaşam', label: 'Ev & Yaşam' },
-  { value: 'Moda & Aksesuar', label: 'Moda' },
-  { value: 'Araç & Yedek Parça', label: 'Araç' },
-  { value: 'Hobi & Oyun', label: 'Hobi' },
-  { value: 'Spor & Outdoor', label: 'Spor' },
-  { value: 'Kitap & Müzik', label: 'Kitap' },
-  { value: 'Bebek & Çocuk', label: 'Bebek' },
-  { value: 'Diğer', label: 'Diğer' },
-];
-
-const CONDITIONS = ['yeni', 'az kullanılmış', 'kullanılmış', 'tamir edilmiş', 'tamir gerekli'];
 const MAX_PRICE = 1_000_000_000;
 
 function normalizePriceInput(raw: string): string {
@@ -133,7 +122,7 @@ export default function EditListingScreen() {
           mimeType: (asset as any).mimeType,
           fileName: (asset as any).fileName,
         });
-        setImages([...images, url]);
+        setImages((prev) => [...prev, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
         Alert.alert('Hata', `Resim yüklenemedi${info}`);
@@ -169,7 +158,7 @@ export default function EditListingScreen() {
           mimeType: (asset as any).mimeType,
           fileName: (asset as any).fileName,
         });
-        setImages([...images, url]);
+        setImages((prev) => [...prev, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
         Alert.alert('Hata', `Resim yüklenemedi${info}`);
@@ -269,10 +258,8 @@ export default function EditListingScreen() {
       setLoading(false);
       didNavigate = true;
       router.replace(`/listing/${id}`);
-    } catch (error: any) {
-      const detail = error.response?.data?.detail;
-      const msg = typeof detail === 'string' ? detail : Array.isArray(detail) ? detail[0]?.msg : null;
-      Alert.alert('Hata', msg || 'Bir hata oluştu');
+    } catch (error) {
+      Alert.alert('Hata', errorMessage(error, 'İlan kaydedilemedi.'));
     } finally {
       if (!didNavigate) {
         setLoading(false);

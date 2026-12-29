@@ -2,14 +2,16 @@
 
 const { Router } = require("express");
 const { db } = require("../db");
-const { requireUser } = require("../lib/auth");
-const { HttpError, invalid, body, query, newId } = require("../lib/http");
-const { LISTING_SQL, listingOut, firstImage, findListing, findOwnListing, isActive } =
+const { optionalUser, requireUser } = require("../lib/auth");
+const { HttpError, invalid, body, query, checkId, newId } = require("../lib/http");
+const { LISTING_SQL, closeListing, listingOut, firstImage, findListing, findOwnListing, isActive } =
   require("../lib/listings");
 const { storeImage } = require("../lib/storage");
 
 const router = Router();
-router.use(requireUser);
+// İlan listesi ve ilan sayfası üye olmadan da açılır; kalan her şey giriş ister.
+const isPublic = (req) => req.method === "GET" && /^\/([0-9a-f]{24})?\/?$/i.test(req.path);
+router.use((req, res, next) => (isPublic(req) ? optionalUser : requireUser)(req, res, next));
 
 const MAX_IMAGES = 10;
 const MAX_PRICE = 1_000_000_000;
@@ -19,15 +21,15 @@ async function readImages(input, userId) {
   const images = input.source.images;
   if (images === undefined || images === null) return null;
   if (!Array.isArray(images) || !images.every((i) => typeof i === "string")) {
-    throw invalid("images", "Invalid image");
+    throw invalid("images", "Fotoğraf geçersiz");
   }
-  if (images.length > MAX_IMAGES) throw new HttpError(400, "Maximum 10 images allowed");
+  if (images.length > MAX_IMAGES) throw new HttpError(400, "En fazla 10 fotoğraf eklenebilir");
   return JSON.stringify(await Promise.all(images.map((i) => storeImage(i.trim(), userId, "images"))));
 }
 
 function readTitle(input, required) {
   const title = input.str("title", { required, min: 3, max: 120 });
-  if (title !== null && !/\p{L}/u.test(title)) throw invalid("title", "Title must include a letter");
+  if (title !== null && !/\p{L}/u.test(title)) throw invalid("title", "Başlıkta en az bir harf olmalı");
   return title;
 }
 
@@ -60,8 +62,21 @@ router.post("/", async (req, res) => {
     images: (await readImages(input, req.user.id)) ?? "[]",
   };
   await db.run("INSERT INTO listings SET ?", [listing]);
-  res.json({ id: listing.id, message: "Listing created successfully" });
+  res.json({ id: listing.id, message: "İlan yayınlandı" });
 });
+
+/** Boş değer: öne çıkarılanlar, sonra başlık eşleşmesi, sonra en yeni. */
+const SORTS = { new: "", price_asc: "l.price ASC,", price_desc: "l.price DESC," };
+
+/** Tam koordinat yalnızca ilan sahibine döner; herkes il ve ilçeyi görür. */
+function forViewer(row, user) {
+  const out = listingOut(row);
+  if (out.location && row.seller_id !== user?.id) {
+    const { city, district } = out.location;
+    out.location = { city, district };
+  }
+  return out;
+}
 
 const page = (q) => {
   const limit = Math.trunc(q.num("limit", { fallback: 20 }));
@@ -89,6 +104,14 @@ router.get("/", async (req, res) => {
     const value = q.str(name, { max: 120 });
     if (value) add(`${column} = ?`, value);
   }
+  const seller = q.str("seller", { max: 24 });
+  if (seller) add("l.seller_id = ?", checkId(seller));
+  if (req.user && !seller) {
+    add("NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ? AND b.blocked_id = l.seller_id)", req.user.id);
+  }
+  const sortName = q.str("sort", { max: 20 }) || "new";
+  if (!Object.hasOwn(SORTS, sortName)) throw invalid("sort", "Geçersiz sıralama");
+  const sort = SORTS[sortName];
   const min = q.num("minPrice");
   const max = q.num("maxPrice");
   if (min !== null) add("l.price >= ?", min);
@@ -105,13 +128,18 @@ router.get("/", async (req, res) => {
     );
   }
   const titleHits = like.map(() => "(l.title COLLATE utf8mb4_unicode_ci LIKE ?)").join(" + ");
+  // Öne çıkarma, satın alınan kapsamda geçerlidir: kategori ve şehir paketleri o süzgeçte üste çıkar.
+  const scopes = ["global", ...(q.str("category") ? ["category"] : []), ...(q.str("city") ? ["city"] : [])];
+  const now = new Date();
+  const promoted = `EXISTS (SELECT 1 FROM promotions p WHERE p.listing_id = l.id
+    AND p.status = 'active' AND p.ends_at > ? AND p.scope IN (?)) DESC,`;
   const rows = await db.all(
     `${LISTING_SQL} WHERE ${where.join(" AND ")}
-     ORDER BY is_promoted DESC, ${titleHits ? `${titleHits} DESC,` : ""} l.created_at DESC, l.id
+     ORDER BY ${sort || `${promoted} ${titleHits ? `${titleHits} DESC,` : ""}`} l.created_at DESC, l.id
      LIMIT ? OFFSET ?`,
-    [new Date(), req.user.id, ...params, ...like, limit, skip]
+    [now, req.user?.id ?? "", ...params, ...(sort ? [] : [now, scopes, ...like]), limit, skip]
   );
-  res.json(rows.map(listingOut));
+  res.json(rows.map((r) => forViewer(r, req.user)));
 });
 
 /** Yarıçap içindeki ilanlar: önce indeksli kare süzgeci, sonra gerçek uzaklık. */
@@ -181,29 +209,33 @@ router.get("/my/favorites", async (req, res) => {
 
 router.get("/:id", async (req, res) => {
   const listing = await findListing(req.params.id);
-  if (!isActive(listing) && listing.seller_id !== req.user.id) {
+  const me = req.user?.id ?? "";
+  if (!isActive(listing) && listing.seller_id !== me) {
     // Satılmış ilanı yalnızca satıcısı ve onaylı alıcısı görebilir.
     const bought =
       listing.status !== "kaldırıldı" &&
       (await db.one(
         `SELECT id FROM purchase_requests
          WHERE listing_id = ? AND buyer_id = ? AND status = 'confirmed' LIMIT 1`,
-        [listing.id, req.user.id]
+        [listing.id, me]
       ));
     if (!bought) throw new HttpError(404, "İlan bulunamadı");
   }
-  await db.run("UPDATE listings SET views = views + 1 WHERE id = ?", [listing.id]);
-  const row = await db.one(`${LISTING_SQL} WHERE l.id = ?`, [new Date(), req.user.id, listing.id]);
-  res.json(listingOut(row));
+  // Satıcının kendi ilanına bakması görüntülenme sayılmaz.
+  if (listing.seller_id !== me) {
+    await db.run("UPDATE listings SET views = views + 1 WHERE id = ?", [listing.id]);
+  }
+  const row = await db.one(`${LISTING_SQL} WHERE l.id = ?`, [new Date(), me, listing.id]);
+  res.json(forViewer(row, req.user));
 });
 
 router.put("/:id", async (req, res) => {
   const listing = await findOwnListing(req.params.id, req.user);
-  if (!isActive(listing)) throw new HttpError(409, "Listing is not active");
+  if (!isActive(listing)) throw new HttpError(409, "İlan artık satışta değil");
   const input = body(req);
   const status = input.str("status", { max: 30 });
   if (status !== null && !["aktif", "satıldı", "kaldırıldı"].includes(status)) {
-    throw invalid("status", "Invalid status");
+    throw invalid("status", "Geçersiz durum");
   }
   const changes = {
     title: readTitle(input, false),
@@ -223,16 +255,14 @@ router.put("/:id", async (req, res) => {
       listing.id,
     ]);
   }
-  res.json({ message: "Listing updated successfully" });
+  if (status !== null && status !== "aktif") await db.tx((tx) => closeListing(tx, listing.id, status));
+  res.json({ message: "İlan güncellendi" });
 });
 
 router.delete("/:id", async (req, res) => {
   const listing = await findOwnListing(req.params.id, req.user);
-  await db.run("UPDATE listings SET status = 'kaldırıldı', updated_at = ? WHERE id = ?", [
-    new Date(),
-    listing.id,
-  ]);
-  res.json({ message: "Listing deleted successfully" });
+  await db.tx((tx) => closeListing(tx, listing.id, "kaldırıldı"));
+  res.json({ message: "İlan silindi" });
 });
 
 router.post("/:id/favorite", async (req, res) => {
@@ -241,8 +271,8 @@ router.post("/:id/favorite", async (req, res) => {
     "INSERT IGNORE INTO favorites (listing_id, user_id) VALUES (?, ?)",
     [listing.id, req.user.id]
   );
-  if (!affectedRows) throw new HttpError(400, "Already favorited");
-  res.json({ message: "Added to favorites" });
+  if (!affectedRows) throw new HttpError(400, "İlan zaten favorilerinizde");
+  res.json({ message: "Favorilere eklendi" });
 });
 
 router.delete("/:id/favorite", async (req, res) => {
@@ -251,7 +281,7 @@ router.delete("/:id/favorite", async (req, res) => {
     listing.id,
     req.user.id,
   ]);
-  res.json({ message: "Removed from favorites" });
+  res.json({ message: "Favorilerden çıkarıldı" });
 });
 
 module.exports = router;

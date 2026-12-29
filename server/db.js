@@ -57,11 +57,22 @@ db.close = () => promisePool.end();
 
 const isDuplicate = (err) => err?.code === "ER_DUP_ENTRY";
 
+async function addColumn(table, column, definition) {
+  const found = await db.one(
+    `SELECT 1 AS ok FROM information_schema.columns
+     WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+    [table, column]
+  );
+  if (!found) await db.run(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+}
+
 async function migrate() {
   const sql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
   for (const statement of sql.split(/;\s*(?:\r?\n|$)/)) {
     if (statement.trim()) await db.run(statement);
   }
+  // CREATE TABLE IF NOT EXISTS var olan tabloya sütun eklemez.
+  await addColumn("users", "token_version", "INT NOT NULL DEFAULT 0");
 }
 
 module.exports = { db, isDuplicate, migrate };

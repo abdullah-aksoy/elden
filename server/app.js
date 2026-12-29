@@ -72,9 +72,10 @@ function createApp() {
   api.use(require("./routes/users"));
   api.use(require("./routes/questions"));
   api.use(require("./routes/purchases"));
+  api.use("/admin", require("./routes/admin"));
   api.use("/listings", require("./routes/listings"));
   api.use(() => {
-    throw new HttpError(404, "Not Found");
+    throw new HttpError(404, "Bulunamadı");
   });
   app.use("/api", api);
 
@@ -87,7 +88,7 @@ function createApp() {
       setHeaders: (res) => res.set("X-Content-Type-Options", "nosniff"),
     }),
     (_req, _res) => {
-      throw new HttpError(404, "Not Found");
+      throw new HttpError(404, "Bulunamadı");
     }
   );
   // PayTR sonuç sayfasını POST ile de açabilir.
@@ -117,7 +118,7 @@ function createApp() {
     const status = err.status >= 400 && err.status < 600 ? err.status : 500;
     if (status === 500 && !err.detail) console.error(err);
     res.status(status).json({
-      detail: err.detail ?? (status === 500 ? "Internal Server Error" : err.message),
+      detail: err.detail ?? (status === 500 ? "Bir hata oluştu, tekrar deneyin" : err.message),
     });
   });
   return app;

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getBackendBaseUrl } from '../lib/backendUrl';
+import type { AdminReport, BoostPackage, ChatInfo, User } from '../types';
 
 function getApiBaseUrl(): string {
   return `${getBackendBaseUrl()}/api`;
@@ -18,11 +19,24 @@ const api = axios.create({
 
 // Add token to requests
 api.interceptors.request.use(async (config) => {
-  const token = await AsyncStorage.getItem('token');
+  const token = config.headers.Authorization ? null : await AsyncStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
+});
+
+let onSessionExpired: ((token: string) => void) | null = null;
+
+/** Oturum başka yerden kapatıldıysa ya da süresi dolduysa AuthContext'e haber verir. */
+export function setSessionExpiredHandler(handler: typeof onSessionExpired) {
+  onSessionExpired = handler;
+}
+
+api.interceptors.response.use(undefined, (error) => {
+  const sent = String(error?.config?.headers?.Authorization ?? '');
+  if (error?.response?.status === 401 && sent.startsWith('Bearer ')) onSessionExpired?.(sent.slice(7));
+  return Promise.reject(error);
 });
 
 // Auth APIs
@@ -35,6 +49,9 @@ export const authAPI = {
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (token: string, newPassword: string) =>
     api.post('/auth/reset-password', { token, newPassword }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post<{ token: string }>('/auth/change-password', { currentPassword, newPassword }),
+  deleteAccount: (password: string) => api.post('/auth/delete-account', { password }),
 };
 
 // Listing APIs
@@ -72,6 +89,8 @@ export const messageAPI = {
     api.post('/messages', data),
   getConversations: () => api.get('/messages/conversations'),
   getUnreadCount: () => api.get<{ total: number }>('/messages/unread-count'),
+  getChatInfo: (listingId: string, otherUserId: string) =>
+    api.get<ChatInfo>(`/messages/${listingId}/${otherUserId}/info`),
   getChatMessages: (listingId: string, otherUserId: string) =>
     api.get(`/messages/${listingId}/${otherUserId}`),
   markRead: (listingId: string, otherUserId: string) =>
@@ -85,13 +104,18 @@ export const messageAPI = {
 export const pushAPI = {
   register: (expoPushToken: string, platform?: string) =>
     api.post('/push/register', { expoPushToken, platform }),
-  unregister: (expoPushToken: string) => api.post('/push/unregister', { expoPushToken }),
+  /** Çıkışta saklanan jeton silinmiş olur; bu yüzden açıkça verilir. */
+  unregister: (expoPushToken: string, token: string) =>
+    api.post('/push/unregister', { expoPushToken }, { headers: { Authorization: `Bearer ${token}` } }),
 };
 
 // User APIs
 export const userAPI = {
   getUser: (id: string) => api.get(`/users/${id}`),
   updateProfile: (data: any) => api.put('/users/profile', data),
+  getBlocked: () => api.get<User[]>('/users/blocked'),
+  block: (id: string) => api.post(`/users/${id}/block`),
+  unblock: (id: string) => api.delete(`/users/${id}/block`),
 };
 
 // Rating APIs
@@ -108,12 +132,14 @@ export const reportAPI = {
     api.post('/reports', data),
 };
 
-// Categories
-export const categoryAPI = {
-  getAll: () => api.get('/categories'),
+export const adminAPI = {
+  getReports: () => api.get<AdminReport[]>('/admin/reports'),
+  resolveReport: (id: string, action: 'remove' | 'dismiss') =>
+    api.post(`/admin/reports/${id}/resolve`, { action }),
 };
 
 export const paytrAPI = {
+  getPackages: () => api.get<{ enabled: boolean; packages: BoostPackage[] }>('/payments/paytr/packages'),
   createToken: (listingId: string, packageId: string) =>
     api.post<{ iframeToken: string; merchantOid: string; amountKurus: number }>('/payments/paytr/token', {
       listingId,

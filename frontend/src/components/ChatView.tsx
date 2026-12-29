@@ -20,9 +20,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { messageAPI, listingAPI, userAPI } from '../services/api';
+import { messageAPI, userAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { Message } from '../types';
+import { ChatInfo, Message } from '../types';
+import { confirmAction } from '../lib/confirm';
+import { errorMessage } from '../lib/errors';
 import { emitMessageUnreadRefresh } from '../lib/messageUnreadEvents';
 import { wsClient } from '../services/ws';
 import { uploadImageToR2 } from '../lib/uploads';
@@ -44,7 +46,7 @@ const BUYER_QUICK_MESSAGES = [
 const SELLER_QUICK_MESSAGES = [
   'Evet, hâlâ satılık.',
   'Maalesef satıldı.',
-  'Konumu mesajda paylaşabilirim.',
+  'Konumu mesajla paylaşabilirim.',
   'Yarın uygun musunuz?',
 ];
 
@@ -53,11 +55,13 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [listingTitle, setListingTitle] = useState('');
-  const [listingPrice, setListingPrice] = useState(0);
-  const [listingImage, setListingImage] = useState<string | null>(null);
-  const [listingSellerId, setListingSellerId] = useState('');
-  const [otherUserName, setOtherUserName] = useState('');
+  const [info, setInfo] = useState<ChatInfo | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const listingTitle = info?.listingTitle ?? '';
+  const listingImage = info?.listingImage ?? null;
+  const otherUserName = info?.otherUserName ?? '';
+  const listingOpen = info?.listingStatus === 'aktif';
   const { user } = useAuth();
   const router = useRouter();
   const isDesktop = useIsDesktop();
@@ -80,27 +84,24 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
     }).format(d);
   };
 
-  const isSeller = Boolean(user?.id && listingSellerId && user.id === listingSellerId);
+  const isSeller = Boolean(user?.id && user.id === info?.sellerId);
   const quickMessages = isSeller ? SELLER_QUICK_MESSAGES : BUYER_QUICK_MESSAGES;
 
   const fetchData = useCallback(async () => {
     if (!listingId || !userId) return;
     try {
-      const [messagesRes, listingRes, userRes] = await Promise.all([
+      const [messagesRes, infoRes] = await Promise.all([
         messageAPI.getChatMessages(listingId, userId),
-        listingAPI.getById(listingId),
-        userAPI.getUser(userId),
+        messageAPI.getChatInfo(listingId, userId),
       ]);
       setMessages(messagesRes.data);
-      const L = listingRes.data;
-      setListingTitle(L.title);
-      setListingPrice(L.price);
-      setListingImage(L.images?.[0] ?? null);
-      setListingSellerId(L.sellerId);
-      setOtherUserName(userRes.data.name);
+      setInfo(infoRes.data);
+      setBlocked(infoRes.data.isBlocked);
+      setFailed(false);
       emitMessageUnreadRefresh();
     } catch (error) {
       console.error('Fetch data error:', error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -137,10 +138,12 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           }
         }
       }
-      if (evt.type === 'message_read') {
-        // optional: could update UI per-message; keep simple for now
-        emitMessageUnreadRefresh();
+      if (evt.type === 'message_read' && evt.listingId === listingId && evt.readerId === userId) {
+        setMessages((prev) => prev.map((m) => (m.receiverId === userId ? { ...m, isRead: true } : m)));
       }
+      if (evt.type === 'message_deleted') setMessages((prev) => prev.filter((m) => m.id !== evt.messageId));
+      // Bağlantı koptuysa arada gelen mesajlar kaçmış olabilir.
+      if (evt.type === 'hello') void fetchData();
       if (evt.type === 'refresh_unread') emitMessageUnreadRefresh();
     });
     void wsClient.connect();
@@ -214,7 +217,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
       }, 100);
     } catch (error) {
       console.error('Send message error:', error);
-      Alert.alert('Hata', 'Mesaj gönderilemedi. Bağlantınızı kontrol edin.');
+      Alert.alert('Hata', errorMessage(error, 'Mesaj gönderilemedi.'));
     } finally {
       setSending(false);
     }
@@ -295,12 +298,12 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
       }
     };
     if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm('Bu mesajı silmek istiyor musunuz?')) {
+      if (typeof window !== 'undefined' && window.confirm('Mesaj karşı taraftan da silinsin mi?')) {
         void go();
       }
       return;
     }
-    Alert.alert('Mesajı sil', 'Bu mesaj yalnızca sizin ekranınızdan kaldırılır.', [
+    Alert.alert('Mesajı sil', 'Mesaj karşı taraftan da silinir.', [
       { text: 'İptal', style: 'cancel' },
       { text: 'Sil', style: 'destructive', onPress: () => void go() },
     ]);
@@ -362,10 +365,29 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
             ]}
           >
             {formatClock(String(item.createdAt))}
+            {isMyMessage ? (item.isRead ? ' · Görüldü' : ' · İletildi') : ''}
           </Text>
         </Pressable>
       </View>
     );
+  };
+
+  const toggleBlock = () => {
+    if (!userId) return;
+    const run = async () => {
+      try {
+        await (blocked ? userAPI.unblock(userId) : userAPI.block(userId));
+        setBlocked(!blocked);
+      } catch (e) {
+        Alert.alert('Hata', errorMessage(e, 'İşlem yapılamadı.'));
+      }
+    };
+    if (blocked) return void run();
+    confirmAction('Kullanıcıyı engelle', `${otherUserName} size yazamaz, siz de ona yazamazsınız.`, {
+      text: 'Engelle',
+      destructive: true,
+      onPress: () => void run(),
+    });
   };
 
   if (loading) {
@@ -373,6 +395,22 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.brand} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (failed && !info) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <View style={styles.centerContainer}>
+          <Text style={styles.emptyText}>Sohbet açılamadı</Text>
+          <TouchableOpacity style={styles.noticeButton} onPress={() => void fetchData()}>
+            <Text style={styles.noticeButtonText}>Tekrar dene</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.noticeButton} onPress={() => router.replace('/(tabs)/messages')}>
+            <Text style={styles.noticeButtonText}>Mesajlara dön</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -386,20 +424,28 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
             <Ionicons name="arrow-back" size={24} color={colors.ink} />
           </TouchableOpacity>
         )}
-        <View style={[styles.headerInfo, isDesktop && { marginLeft: 0 }]}>
+        <TouchableOpacity
+          style={[styles.headerInfo, isDesktop && { marginLeft: 0 }]}
+          onPress={() => router.push(`/user/${userId}`)}
+        >
           <Text style={styles.headerName}>{otherUserName}</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
             {listingTitle}
           </Text>
-        </View>
-        <TouchableOpacity onPress={() => router.push(`/listing/${listingId}`)} hitSlop={12}>
-          <Ionicons name="information-circle-outline" size={24} color={colors.ink} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={toggleBlock}
+          hitSlop={12}
+          accessibilityLabel={blocked ? 'Engeli kaldır' : 'Kullanıcıyı engelle'}
+        >
+          <Ionicons name="ban-outline" size={22} color={blocked ? colors.brand : colors.muted} />
         </TouchableOpacity>
       </View>
 
       <TouchableOpacity
         style={styles.listingCard}
         activeOpacity={0.85}
+        disabled={info?.listingStatus === 'kaldırıldı'}
         onPress={() => router.push(`/listing/${listingId}`)}
       >
         {listingImage ? (
@@ -413,7 +459,9 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           <Text style={styles.listingCardTitle} numberOfLines={2}>
             {listingTitle}
           </Text>
-          <Text style={styles.listingCardPrice}>{listingPrice.toLocaleString('tr-TR')} ₺</Text>
+          <Text style={styles.listingCardPrice}>{(info?.listingPrice ?? 0).toLocaleString('tr-TR')} ₺
+            {listingOpen ? '' : info?.listingStatus === 'satıldı' ? ' · Satıldı' : ' · İlan kaldırıldı'}
+          </Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </TouchableOpacity>
@@ -434,7 +482,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
               <Ionicons name="chatbubble-outline" size={64} color={colors.faint} />
               <Text style={styles.emptyText}>Henüz mesaj yok</Text>
               <Text style={styles.emptySubtext}>
-                Hazır mesaj, yazı veya soldaki ikonla fotoğraf gönderebilirsiniz
+                Hazır mesaj, yazı veya soldaki simgeyle fotoğraf gönderebilirsiniz
               </Text>
             </View>
           }
@@ -462,6 +510,14 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           </View>
         </Modal>
 
+        {blocked ? (
+          <View style={[styles.notice, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+            <Text style={styles.noticeText}>Bu kullanıcıyı engellediniz.</Text>
+            <TouchableOpacity style={styles.noticeButton} onPress={toggleBlock}>
+              <Text style={styles.noticeButtonText}>Engeli kaldır</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
         <View style={[styles.footerBlock, { paddingBottom: Math.max(insets.bottom, 10) }]}>
           <ScrollView
             horizontal
@@ -524,12 +580,17 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
             </TouchableOpacity>
           </View>
         </View>
+        )}
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  notice: { alignItems: 'center', padding: 14, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
+  noticeText: { fontSize: 15, color: colors.text },
+  noticeButton: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
+  noticeButtonText: { fontSize: 15, fontWeight: '600', color: colors.brand },
   container: {
     flex: 1,
     backgroundColor: colors.field,

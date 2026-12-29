@@ -21,6 +21,7 @@ import { userAPI } from '../src/services/api';
 import { FORM_MAX_WIDTH, useIsDesktop } from '../src/lib/responsive';
 import { ProvinceDistrictPicker } from '../src/components/ProvinceDistrictPicker';
 import { markProfileJustSaved } from '../src/lib/profileSaveFeedback';
+import { errorMessage } from '../src/lib/errors';
 import { colors } from '../src/theme';
 
 export default function EditProfileScreen() {
@@ -66,7 +67,7 @@ export default function EditProfileScreen() {
     try {
       await userAPI.updateProfile({
         name: name.trim(),
-        phone: phone.trim() || undefined,
+        phone: phone.trim(),
         avatar: avatar || undefined,
         location: city || district ? { city, district } : undefined,
       });
@@ -74,8 +75,8 @@ export default function EditProfileScreen() {
       await refreshUser();
       markProfileJustSaved();
       router.replace('/(tabs)/profile');
-    } catch (error: any) {
-      Alert.alert('Hata', error.response?.data?.detail || 'Bir hata oluştu');
+    } catch (error) {
+      Alert.alert('Hata', errorMessage(error, 'Profil kaydedilemedi.'));
     } finally {
       setLoading(false);
     }

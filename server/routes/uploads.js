@@ -14,7 +14,7 @@ const presign = (folder, types, max) => (req, res) => {
   const input = body(req);
   const type = input.str("contentType", { required: true, max: 100 }).toLowerCase();
   input.num("sizeBytes", { required: true, min: 1, max });
-  if (!types.includes(type)) throw new HttpError(400, "Unsupported content type");
+  if (!types.includes(type)) throw new HttpError(400, "Bu dosya türü desteklenmiyor");
   res.json(storage.createUpload(folder, req.user.id, type, max));
 };
 
@@ -29,7 +29,7 @@ router.put(
   },
   (req, res, next) => express.raw({ type: () => true, limit: req.upload.maxBytes })(req, res, next),
   async (req, res) => {
-    if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, "Empty file");
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, "Dosya boş");
     await storage.save(req.upload.key, req.upload.type, req.body);
     res.json({ ok: true });
   }

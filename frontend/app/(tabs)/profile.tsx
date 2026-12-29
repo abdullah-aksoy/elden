@@ -389,10 +389,13 @@ export default function ProfileScreen() {
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Profil</Text>
           <View style={styles.headerActions}>
-            <TouchableOpacity onPress={() => router.push('/edit-profile')} style={styles.editButton}>
+            <TouchableOpacity onPress={() => router.push('/edit-profile')} accessibilityLabel="Profili düzenle">
               <Ionicons name="create-outline" size={22} color={colors.ink} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleLogout}>
+            <TouchableOpacity onPress={() => router.push('/account')} accessibilityLabel="Hesap ayarları">
+              <Ionicons name="settings-outline" size={22} color={colors.ink} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleLogout} accessibilityLabel="Çıkış yap">
               <Ionicons name="log-out-outline" size={24} color={colors.brand} />
             </TouchableOpacity>
           </View>
@@ -431,6 +434,10 @@ export default function ProfileScreen() {
             <TouchableOpacity style={styles.desktopSideButton} onPress={() => router.push('/edit-profile')}>
               <Ionicons name="create-outline" size={18} color={colors.ink} />
               <Text style={styles.desktopSideButtonText}>Profili düzenle</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.desktopSideButton} onPress={() => router.push('/account')}>
+              <Ionicons name="settings-outline" size={18} color={colors.ink} />
+              <Text style={styles.desktopSideButtonText}>Hesap ayarları</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.desktopSideButton} onPress={handleLogout}>
               <Ionicons name="log-out-outline" size={18} color={colors.brand} />
@@ -548,7 +555,7 @@ export default function ProfileScreen() {
             onPress={() => setSelectedTab('favorites')}
           >
             <Text style={[styles.tabText, selectedTab === 'favorites' && styles.tabTextActive]}>
-              Favorilerim ({favorites.length})
+              Favorilerim{selectedTab === 'favorites' ? ` (${favorites.length})` : ''}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -750,9 +757,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-  },
-  editButton: {
-    marginRight: 8,
   },
   desktopPage: {
     flexDirection: 'row',
