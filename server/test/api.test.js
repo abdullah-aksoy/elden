@@ -84,8 +84,16 @@ test("hesap, profil ve gizlilik", async () => {
 });
 
 test("şifre sıfırlama tek kullanımlık", async () => {
-  await t.call("POST", "/auth/forgot-password", { json: { email: "yok@example.com" } });
-  await t.call("POST", "/auth/forgot-password", { json: { email: "alici@example.com" } });
+  const forgot = (email, status = 200) =>
+    t.call("POST", "/auth/forgot-password", { json: { email }, status });
+  // E-posta ayarı yokken kayıtlı ve kayıtsız adres aynı hatayı görür.
+  await forgot("yok@example.com", 503);
+  await forgot("alici@example.com", 503);
+  const { smtp } = require("../config").settings;
+  Object.assign(smtp, { host: "127.0.0.1", port: 1, from: "test@example.com" });
+  await forgot("yok@example.com");
+  await forgot("alici@example.com");
+  Object.assign(smtp, { host: "", from: "" });
   const hash = crypto.createHash("sha256").update("jeton").digest("hex");
   await t.db.run("UPDATE password_resets SET token_hash = ?", [hash]);
   const json = { token: "jeton", newPassword: "yenisifre" };

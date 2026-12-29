@@ -3,9 +3,11 @@
 const nodemailer = require("nodemailer");
 const { settings } = require("../config");
 
+const isConfigured = () => Boolean(settings.smtp.host && settings.smtp.from);
+
 async function sendMail(to, subject, text) {
   const { smtp } = settings;
-  if (!smtp.host || !smtp.from) throw new Error("E-posta ayarlı değil (SMTP_HOST / SMTP_FROM)");
+  if (!isConfigured()) throw new Error("E-posta ayarlı değil (SMTP_HOST / SMTP_FROM)");
   await nodemailer
     .createTransport({
       host: smtp.host,
@@ -17,4 +19,4 @@ async function sendMail(to, subject, text) {
     .sendMail({ from: smtp.from, to, subject, text });
 }
 
-module.exports = { sendMail };
+module.exports = { isConfigured, sendMail };
