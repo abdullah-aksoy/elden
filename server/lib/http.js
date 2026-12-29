@@ -83,7 +83,10 @@ function checkId(value, detail = "Invalid ID") {
 }
 
 const clientIp = (req) =>
-  (req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() || req.socket.remoteAddress || "unknown";
+  req.headers["cf-connecting-ip"] ||
+  (req.headers["x-forwarded-for"] ?? "").split(",")[0].trim() ||
+  req.socket.remoteAddress ||
+  "unknown";
 
 /** IP başına kayan pencere sınırı. */
 function rateLimit(max, windowMs = 60_000) {
