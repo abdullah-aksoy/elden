@@ -15,6 +15,7 @@ import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { errorMessage } from '../../src/lib/errors';
+import { PolicyLinks } from '../../src/components/PolicyPage';
 import { colors } from '../../src/theme';
 
 export default function RegisterScreen() {
@@ -185,6 +186,7 @@ export default function RegisterScreen() {
               <Text style={styles.registerButtonText}>Kayıt Ol</Text>
             )}
           </TouchableOpacity>
+          <PolicyLinks intro="Bilgilerinizin nasıl kullanıldığı:" />
 
           <TouchableOpacity style={styles.loginLink} onPress={goToLogin}>
             <Text style={styles.loginLinkText}>

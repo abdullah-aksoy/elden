@@ -20,6 +20,7 @@ import { confirmAction } from '../src/lib/confirm';
 import { errorMessage } from '../src/lib/errors';
 import { FORM_MAX_WIDTH, useIsDesktop } from '../src/lib/responsive';
 import { User } from '../src/types';
+import { PolicyLinks } from '../src/components/PolicyPage';
 import { colors } from '../src/theme';
 
 export default function AccountScreen() {
@@ -163,6 +164,7 @@ export default function AccountScreen() {
           >
             {deleting ? <ActivityIndicator color={colors.danger} /> : <Text style={styles.dangerText}>Hesabımı sil</Text>}
           </TouchableOpacity>
+          <PolicyLinks />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
