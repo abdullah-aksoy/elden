@@ -25,6 +25,7 @@ import { requestBuyerSaleNotificationsRefresh } from '../../src/lib/buyerSaleNot
 import { ListingCard } from '../../src/components/ListingCard';
 import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop, useListingGrid } from '../../src/lib/responsive';
 import { editListingHref } from '../../src/lib/expoHref';
+import { formatPrice } from '../../src/lib/price';
 import { colors } from '../../src/theme';
 
 /** Masaüstünde profil sütunu ve sağındaki içerikle arasındaki boşluk. */
@@ -473,7 +474,10 @@ export default function ProfileScreen() {
                         {n.listingTitle}
                       </Text>
                     </TouchableOpacity>
-                    <Text style={styles.notifySeller}>Satıcı: {n.sellerName}</Text>
+                    <Text style={styles.notifySeller}>
+                      Satıcı: {n.sellerName}
+                      {n.agreedPrice ? ` · Anlaşılan fiyat: ${formatPrice(n.agreedPrice)}` : ''}
+                    </Text>
                     <Text style={styles.notifyTime}>
                       {new Date(n.createdAt).toLocaleString('tr-TR')}
                     </Text>
@@ -521,7 +525,10 @@ export default function ProfileScreen() {
                 <TouchableOpacity onPress={() => router.push(`/listing/${req.listingId}`)}>
                   <Text style={styles.pendingListingTitle}>{req.listingTitle}</Text>
                 </TouchableOpacity>
-                <Text style={styles.pendingBuyer}>Alıcı: {req.buyerName}</Text>
+                <Text style={styles.pendingBuyer}>
+                  Alıcı: {req.buyerName}
+                  {req.agreedPrice ? ` · Anlaşılan fiyat: ${formatPrice(req.agreedPrice)}` : ''}
+                </Text>
                 <View style={styles.pendingActions}>
                   <TouchableOpacity
                     style={styles.pendingConfirmBtn}
@@ -636,6 +643,7 @@ export default function ProfileScreen() {
                     </Text>
                     <Text style={styles.purchaseSub} numberOfLines={1}>
                       Satıcı: {it.sellerName}
+                      {it.agreedPrice ? ` · ${formatPrice(it.agreedPrice)}` : ''}
                     </Text>
                     <Text style={styles.purchaseTime}>
                       {new Date(it.confirmedAt).toLocaleString('tr-TR')}

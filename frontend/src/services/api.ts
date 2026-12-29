@@ -1,7 +1,17 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getBackendBaseUrl } from '../lib/backendUrl';
-import type { AdminReport, BoostPackage, ChatInfo, User } from '../types';
+import type {
+  AdminReport,
+  AppNotification,
+  BoostPackage,
+  ChatInfo,
+  Listing,
+  MapArea,
+  Offer,
+  SavedSearch,
+  User,
+} from '../types';
 
 function getApiBaseUrl(): string {
   return `${getBackendBaseUrl()}/api`;
@@ -61,6 +71,8 @@ export const listingAPI = {
   getById: (id: string) => api.get(`/listings/${id}`),
   update: (id: string, data: any) => api.put(`/listings/${id}`, data),
   delete: (id: string) => api.delete(`/listings/${id}`),
+  getSimilar: (id: string) => api.get<Listing[]>(`/listings/${id}/similar`),
+  getMap: (params?: Record<string, string | number>) => api.get<MapArea[]>('/listings/map', { params }),
   getMyListings: () => api.get('/listings/my/listings'),
   getFavorites: () => api.get('/listings/my/favorites'),
   addFavorite: (id: string) => api.post(`/listings/${id}/favorite`),
@@ -70,6 +82,25 @@ export const listingAPI = {
   getMessagePartners: (listingId: string) => api.get(`/listings/${listingId}/message-partners`),
   initiateSoldTo: (listingId: string, buyerId: string) =>
     api.post(`/listings/${listingId}/initiate-sold-to`, { buyerId }),
+};
+
+export const offerAPI = {
+  /** Satıcıya her alıcının son teklifi, alıcıya yalnızca kendisininki gelir. */
+  list: (listingId: string) => api.get<Offer[]>(`/listings/${listingId}/offers`),
+  /** `buyerId` yalnızca satıcının karşı teklifinde gerekir. */
+  make: (listingId: string, price: number, buyerId?: string) =>
+    api.post<Offer>(`/listings/${listingId}/offers`, { price, buyerId }),
+  answer: (offerId: string, action: 'accept' | 'decline' | 'withdraw') =>
+    api.post<Offer>(`/offers/${offerId}/${action}`),
+};
+
+export const alertAPI = {
+  getSearches: () => api.get<SavedSearch[]>('/saved-searches'),
+  saveSearch: (filters: Record<string, string | number>) => api.post<SavedSearch>('/saved-searches', filters),
+  deleteSearch: (id: string) => api.delete(`/saved-searches/${id}`),
+  getNotifications: () => api.get<AppNotification[]>('/notifications'),
+  getUnreadCount: () => api.get<{ total: number }>('/notifications/unread-count'),
+  markRead: () => api.post('/notifications/read'),
 };
 
 // Satın alma talepleri (satıcı)

@@ -5,26 +5,13 @@ const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
 const { assertCanContact, hasBlocked } = require("../lib/blocks");
 const { notify } = require("../lib/events");
-const { HttpError, body, checkId, newId, rateLimit } = require("../lib/http");
+const { HttpError, body, checkId, rateLimit } = require("../lib/http");
 const { firstImage } = require("../lib/listings");
-const { push } = require("../lib/push");
+const { messageOut, refresh, sendMessage } = require("../lib/messages");
 const { storeImage } = require("../lib/storage");
 
 const router = Router();
 router.use(requireUser);
-
-const messageOut = (m) => ({
-  id: m.id,
-  listingId: m.listing_id,
-  senderId: m.sender_id,
-  receiverId: m.receiver_id,
-  text: m.text,
-  image: m.image,
-  isRead: Boolean(m.is_read),
-  createdAt: m.created_at,
-});
-const refresh = (...userIds) =>
-  notify(userIds, { type: "refresh_unread" }, { type: "refresh_conversations" });
 
 router.post("/", rateLimit(60), async (req, res) => {
   const input = body(req);
@@ -46,24 +33,9 @@ router.post("/", rateLimit(60), async (req, res) => {
   }
   await assertCanContact(req.user.id, receiverId);
 
-  const id = newId();
-  await db.run("INSERT INTO messages SET ?", [
-    {
-      id,
-      listing_id: listingId,
-      sender_id: req.user.id,
-      receiver_id: receiverId,
-      text,
-      image: image ? await storeImage(image, req.user.id, "image") : null,
-    },
-  ]);
-  const message = messageOut(await db.one("SELECT * FROM messages WHERE id = ?", [id]));
-  notify([req.user.id, receiverId], { type: "message_new", message });
-  refresh(req.user.id, receiverId);
-  push(receiverId, req.user.name, text.slice(0, 140) || "Fotoğraf", {
-    type: "chat",
-    listingId,
-    otherUserId: req.user.id,
+  const message = await sendMessage(req.user, receiverId, listingId, {
+    text,
+    image: image ? await storeImage(image, req.user.id, "image") : null,
   });
   res.json(message);
 });

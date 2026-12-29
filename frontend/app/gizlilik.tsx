@@ -8,7 +8,7 @@ const SECTIONS: PolicySection[] = [
       [
         'Hesap: adınız, e-posta adresiniz ve isterseniz telefon numaranız, profil fotoğrafınız ve konumunuz. Şifreniz okunamayacak biçimde, özetlenerek saklanır.',
         'İlanlar: yazdığınız metinler, fiyat, fotoğraflar, hikâye videoları ve ilanın konumu.',
-        'Yazışmalar ve işlemler: mesajlar, sorular, satın alma talepleri, değerlendirmeler, favoriler, engellemeler ve şikâyetler.',
+        'Yazışmalar ve işlemler: mesajlar, sorular, fiyat teklifleri, satın alma talepleri, kayıtlı aramalar, değerlendirmeler, favoriler, engellemeler ve şikâyetler.',
         'Teknik bilgiler: IP adresiniz çok sayıda deneme yapılmasını önlemek için kısa süreliğine kullanılır. Uygulamada bildirimlere izin verirseniz cihazınızın bildirim anahtarı kaydedilir.',
       ],
     ],
@@ -16,14 +16,14 @@ const SECTIONS: PolicySection[] = [
   {
     title: 'Konum',
     body: [
-      'Konumunuz yalnızca siz konum düğmesine basıp izin verirseniz alınır. İlanda kayıtlı kesin konumu başkaları göremez, onlara yalnızca il ve ilçe gösterilir.',
+      'Konumunuz yalnızca siz konum düğmesine basıp izin verirseniz alınır. İlanda kayıtlı kesin konumu başkaları göremez, onlara yalnızca il ve ilçe gösterilir. Haritada da ilanlar ilçe düzeyinde görünür.',
     ],
   },
   {
     title: 'Kimler ne görür?',
     body: [
       'İlanlarınız, sorularınız, adınız, profil fotoğrafınız, profilinizdeki il ve ilçe ile aldığınız değerlendirmeler siteye giren herkese açıktır. E-posta adresiniz ve telefon numaranız diğer kullanıcılara gösterilmez.',
-      'Mesajları ekranda yalnızca yazışan iki kişi görür. Mesajlar uçtan uca şifreli değildir.',
+      'Mesajları ve fiyat tekliflerini yalnızca yazışan iki kişi görür. Mesajlar uçtan uca şifreli değildir.',
       'Şikâyet edilen ilanları ve şikâyet eden kişinin adını site yöneticisi görür.',
     ],
   },

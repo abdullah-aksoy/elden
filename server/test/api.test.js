@@ -460,3 +460,134 @@ test("örnek ilanlar bir kez eklenir, yazışmaya kapalıdır ve tek seferde sil
   assert.equal((await t.call("GET", "/admin/demo", { user: yonetici })).listings, 0);
   await t.call("GET", `/listings/${gercek}`);
 });
+
+test("fiyat pazarlığı: teklif, karşı teklif, anlaşma ve satış", async () => {
+  const id = await ilan({ price: 1000 });
+  const a = await t.signUp("pazarlikci");
+  const b = await t.signUp("baskaalici");
+  const teklif = (user, json, status) => t.call("POST", `/listings/${id}/offers`, { user, json, status });
+  const yanit = (user, offer, path, status) => t.call("POST", `/offers/${offer.id}/${path}`, { user, status });
+  const gor = (user) => t.call("GET", `/listings/${id}/offers`, { user });
+  const s = await live(satici);
+
+  await teklif(a, { price: 1000 }, 400);
+  await teklif(a, { price: 0 }, 422);
+  await teklif(satici, { price: 900, buyerId: a.id }, 409); // Teklif gelmeden satıcı fiyat veremez.
+  const ilk = await teklif(a, { price: 700 });
+  assert.deepEqual([ilk.offeredBy, ilk.status, ilk.price], ["buyer", "pending", 700]);
+  assert.equal((await s.until("offer_update")).buyerId, a.id);
+  assert.equal((await s.until("message_new")).message.text, "Teklifim: 700 ₺");
+
+  await yanit(a, ilk, "accept", 403); // Kendi teklifini kabul edemez.
+  await yanit(b, ilk, "accept", 404);
+  await teklif(satici, { price: 700, buyerId: a.id }, 400);
+  await teklif(satici, { price: 1001, buyerId: a.id }, 400);
+  const karsi = await teklif(satici, { price: 900, buyerId: a.id });
+  await yanit(satici, ilk, "accept", 409); // Karşı teklifle eski teklif düşer.
+  await teklif(a, { price: 900 }, 400);
+  await teklif(b, { price: 500 });
+  assert.deepEqual((await gor(satici)).map((o) => o.price).sort(), [500, 900]);
+  assert.deepEqual((await gor(a)).map((o) => o.price), [900]); // Alıcı başkasının teklifini görmez.
+  await t.call("GET", `/listings/${id}/offers`, { status: 401 });
+
+  const sonuc = await Promise.allSettled([yanit(a, karsi, "accept"), yanit(a, karsi, "decline")]);
+  assert.equal(sonuc.filter((r) => r.status === "fulfilled").length, 1);
+  if ((await gor(a))[0].status !== "accepted") {
+    const yeni = await teklif(a, { price: 900 });
+    await yanit(satici, yeni, "accept");
+  }
+  await teklif(a, { price: 100 }, 409);
+  assert.equal((await t.call("GET", `/listings/${id}`)).status, "aktif"); // Anlaşma satış değildir.
+
+  const { requestId } = await t.call("POST", `/listings/${id}/purchase-request`, { user: a });
+  const talep = (await t.call("GET", "/purchases/seller/pending", { user: satici })).find((r) => r.id === requestId);
+  assert.equal(talep.agreedPrice, 900);
+  await t.call("POST", `/purchases/${requestId}/confirm`, { user: satici });
+  assert.equal((await gor(b))[0].status, "cancelled");
+  await teklif(b, { price: 600 }, 400);
+});
+
+test("reddedilen alıcı anlaşınca yeniden talep gönderebilir, fiyat inince teklif düşer", async () => {
+  const id = await ilan({ price: 1000 });
+  const a = await t.signUp("inatci");
+  const talep = (status) => t.call("POST", `/listings/${id}/purchase-request`, { user: a, status });
+  const durum = async () => (await t.call("GET", `/listings/${id}/my-purchase`, { user: a })).status;
+  const teklif = (price) => t.call("POST", `/listings/${id}/offers`, { user: a, json: { price } });
+  await t.call("POST", `/purchases/${(await talep()).requestId}/decline`, { user: satici });
+  await talep(400);
+  assert.equal(await durum(), "declined");
+  await t.call("POST", `/offers/${(await teklif(800)).id}/accept`, { user: satici });
+  assert.equal(await durum(), "none");
+  assert.equal((await talep()).status, "pending");
+
+  await t.call("PUT", `/listings/${id}`, { user: satici, json: { price: 750 } });
+  const [son] = await t.call("GET", `/listings/${id}/offers`, { user: a });
+  assert.equal(son.status, "cancelled");
+  const geri = await teklif(700);
+  await t.call("POST", `/offers/${geri.id}/withdraw`, { user: satici, status: 403 });
+  await t.call("POST", `/offers/${geri.id}/withdraw`, { user: a });
+  await t.call("POST", `/offers/${geri.id}/accept`, { user: satici, status: 409 });
+  await t.call("POST", `/users/${a.id}/block`, { user: satici });
+  await t.call("POST", `/listings/${id}/offers`, { user: a, json: { price: 600 }, status: 403 });
+});
+
+test("harita ilçe sayısını verir, koordinat sızdırmaz", async () => {
+  const once = await t.call("GET", `/listings/map?city=${encodeURIComponent("Muğla")}`);
+  assert.deepEqual(once, []);
+  const konum = { city: "Muğla", district: "Bodrum", lat: 37.0344, lng: 27.4305 };
+  await ilan({ location: konum });
+  await ilan({ location: konum, title: "Yelkenli" });
+  const alan = await t.call("GET", `/listings/map?city=${encodeURIComponent("Muğla")}`);
+  assert.deepEqual(alan, [{ city: "Muğla", district: "Bodrum", count: 2 }]);
+  assert.equal((await t.call("GET", "/listings/map?search=yelkenli"))[0].count, 1);
+});
+
+test("kayıtlı arama ve fiyat düşüşü bildirimi", async () => {
+  const a = await t.signUp("arayan");
+  const kaydet = (json, status) => t.call("POST", "/saved-searches", { user: a, json, status });
+  await kaydet({}, 400);
+  const arama = await kaydet({ search: "gravel bisiklet", city: "İzmir", maxPrice: 5000 });
+  assert.equal(arama.label, "gravel bisiklet · İzmir · en çok 5.000 ₺");
+  assert.equal((await kaydet({ search: "gravel bisiklet", city: "İzmir", maxPrice: 5000 })).id, arama.id);
+  await kaydet({ category: "Spor & Outdoor", maxPrice: 5000, search: "gravel" });
+
+  const canli = await live(a);
+  const pahali = await ilan({ title: "Gravel BİSİKLET", price: 9000 });
+  await ilan({ title: "Gravel lastik", price: 100, location: { city: "Ankara" }, category: "Diğer" });
+  const uygun = await ilan({ title: "Gravel bisiklet 54", price: 4000 });
+  assert.equal((await canli.until("notification_new")).listingId, uygun);
+  const liste = () => t.call("GET", "/notifications", { user: a });
+  assert.deepEqual((await liste()).map((n) => [n.listingId, n.type]), [[uygun, "search_match"]]); // İki arama, tek bildirim.
+
+  // Fiyat düşünce hem favoriye alan hem de artık bütçesine uyan arama haber alır.
+  await t.call("POST", `/listings/${pahali}/favorite`, { user: a });
+  await t.call("POST", "/notifications/read", { user: a });
+  await t.call("PUT", `/listings/${pahali}`, { user: satici, json: { price: 9500 } });
+  await t.call("PUT", `/listings/${pahali}`, { user: satici, json: { price: 4500 } });
+  let son = [];
+  for (let i = 0; i < 200 && son.length < 3; i++) {
+    son = await liste();
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.deepEqual(son.filter((n) => !n.isRead).map((n) => n.type).sort(), ["price_drop", "search_match"]);
+  assert.match(son.find((n) => n.type === "price_drop").body, /9\.500 ₺ yerine 4\.500 ₺/);
+  assert.equal((await t.call("GET", "/notifications/unread-count", { user: a })).total, 2);
+  await t.call("DELETE", `/listings/${pahali}`, { user: satici });
+  assert.equal((await liste()).length, 1);
+
+  await t.call("DELETE", `/saved-searches/${arama.id}`, { user: satici });
+  assert.equal((await t.call("GET", "/saved-searches", { user: a })).length, 2); // Başkası silemez.
+  await t.call("DELETE", `/saved-searches/${arama.id}`, { user: a });
+  assert.equal((await t.call("GET", "/saved-searches", { user: a })).length, 1);
+});
+
+test("benzer ilanlar", async () => {
+  const ortak = { category: "Hobi & Oyun" };
+  const id = await ilan({ ...ortak, title: "Akustik gitar", price: 2000 });
+  const uzak = await ilan({ ...ortak, title: "Satranç takımı", price: 1900 });
+  const yakin = await ilan({ ...ortak, title: "Klasik GİTAR", price: 9000 });
+  await ilan({ category: "Kitap & Müzik", title: "Akustik gitar metodu" });
+  const benzer = await t.call("GET", `/listings/${id}/similar`);
+  assert.deepEqual(benzer.map((l) => l.id), [yakin, uzak]);
+  assert.deepEqual(benzer[0].location, { city: "İzmir", district: "Bornova" });
+});

@@ -7,6 +7,7 @@ import { PAGE_MAX_WIDTH, PAGE_PADDING } from '../lib/responsive';
 import { useNavBadges } from '../lib/useNavBadges';
 import { useRequireLogin } from '../lib/useRequireLogin';
 import { Logo } from './Logo';
+import { NotificationBell } from './NotificationBell';
 import { colors } from '../theme';
 
 function Badge({ value }: { value?: string | number }) {
@@ -32,7 +33,7 @@ export function DesktopHeader() {
   useEffect(() => setText(q), [q]);
 
   const search = (value: string) =>
-    router.navigate({ pathname: '/(tabs)/search', params: { q: value.trim() } });
+    router.navigate({ pathname: '/(tabs)/search', params: { q: value.trim(), f: '', t: '' } });
 
   const onMessages = pathname === '/messages' || pathname.startsWith('/chat/');
   const onProfile = ['/profile', '/edit-profile', '/account', '/admin'].includes(pathname);
@@ -67,6 +68,7 @@ export function DesktopHeader() {
 
         {user ? (
         <>
+        <NotificationBell />
         <TouchableOpacity
           style={styles.link}
           onPress={() => router.navigate('/(tabs)/messages')}

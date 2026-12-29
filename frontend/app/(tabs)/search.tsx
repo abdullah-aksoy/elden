@@ -19,6 +19,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { PROVINCES, districtsOf } from '../../src/services/turkiyeApi';
 import { CATEGORIES, CONDITIONS, SORTS, type SortId, capitalize } from '../../src/lib/catalog';
 import { type ListingFilters, useListings } from '../../src/lib/useListings';
+import { parsePrice } from '../../src/lib/price';
+import { SaveSearchButton } from '../../src/components/SaveSearchButton';
+import { SearchMap } from '../../src/components/SearchMap';
 import { ListFooter } from '../../src/components/ListFooter';
 import { ListingCard } from '../../src/components/ListingCard';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
@@ -49,10 +52,29 @@ type Filters = {
   sort: SortId;
 };
 
-/** "1.500" ve "1500,50" yazımlarını sayıya çevirir. */
-function parsePrice(raw: string): number | null {
-  const n = Number(raw.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? n : null;
+const EMPTY_FILTERS: Filters = {
+  search: '',
+  category: '',
+  condition: '',
+  minPrice: '',
+  maxPrice: '',
+  city: '',
+  district: '',
+  sort: 'new',
+};
+
+function parseSavedFilters(raw?: string): Partial<Filters> | null {
+  if (!raw) return null;
+  try {
+    // Fiyatlar sayı olarak saklanır; kutulara Türkçe yazımla döner.
+    return Object.fromEntries(
+      Object.entries(JSON.parse(raw) as ListingFilters)
+        .filter(([name]) => name in EMPTY_FILTERS)
+        .map(([name, value]) => [name, typeof value === 'number' ? value.toLocaleString('tr-TR') : value]),
+    );
+  } catch {
+    return null;
+  }
 }
 
 export default function SearchScreen() {
@@ -70,7 +92,8 @@ export default function SearchScreen() {
   const tabBottomPad = useTabContentBottomPadding();
   const isDesktop = useIsDesktop();
   const { columns, gap, cardWidth } = useListingGrid(SIDEBAR_WIDTH + SIDEBAR_GAP);
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, f, t } = useLocalSearchParams<{ q?: string; f?: string; t?: string }>();
+  const [mapOpen, setMapOpen] = useState(false);
 
   // Yazılan süzgeçler "Ara" ile uygulanır; uygulanan hali burada durur.
   const [applied, setApplied] = useState<ListingFilters>({});
@@ -118,12 +141,28 @@ export default function SearchScreen() {
   const hasFilters = Object.keys(applied).some((name) => name !== 'search');
 
   // Masaüstünde arama kutusu üst menüdedir ve metni adresteki `q` ile gönderir.
+  // Kayıtlı arama açılınca bütün süzgeçler `f` ile gelir.
   useEffect(() => {
+    const saved = parseSavedFilters(f);
+    if (saved) {
+      const filters: Filters = { ...EMPTY_FILTERS, ...saved };
+      setSearchText(filters.search);
+      setSelectedCategory(filters.category);
+      setSelectedCondition(filters.condition);
+      setMinPrice(filters.minPrice);
+      setMaxPrice(filters.maxPrice);
+      setCity(filters.city);
+      setDistrict(filters.district);
+      setSort('new');
+      setFiltersOpen(false);
+      handleSearch(filters);
+      return;
+    }
     if (!isDesktop) return;
     setSearchText(q ?? '');
     handleSearch({ search: q ?? '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- süzgeçler yalnızca "Ara" ile uygulanır
-  }, [isDesktop, q]);
+  }, [isDesktop, q, f, t]);
 
   const loadCurrentLocationForSearch = async () => {
     if (Platform.OS === 'web') {
@@ -301,7 +340,25 @@ export default function SearchScreen() {
     </View>
   );
 
-  const results = loading ? (
+  const toolRow = (
+    <View style={styles.sortRow}>
+      <TouchableOpacity
+        style={[styles.sortChip, styles.mapChip]}
+        onPress={() => setMapOpen((v) => !v)}
+        accessibilityRole="button"
+      >
+        <Ionicons name={mapOpen ? 'grid-outline' : 'map-outline'} size={16} color={colors.ink} />
+        <Text style={[styles.sortText, { color: colors.ink }]}>{mapOpen ? 'Listede göster' : 'Haritada göster'}</Text>
+      </TouchableOpacity>
+      <SaveSearchButton filters={applied} />
+    </View>
+  );
+
+  const results = mapOpen ? (
+    <View style={[styles.map, isDesktop && styles.mapDesktop]}>
+      <SearchMap filters={applied} />
+    </View>
+  ) : loading ? (
     <View style={styles.loadingContainer}>
       <ActivityIndicator size="large" color={colors.brand} />
     </View>
@@ -346,8 +403,9 @@ export default function SearchScreen() {
             <Text style={styles.desktopHeading} numberOfLines={1}>
               {q ? `“${q}” için sonuçlar` : 'Tüm ilanlar'}
             </Text>
-            {sortRow}
+            {mapOpen ? null : sortRow}
           </View>
+          <View style={styles.desktopTools}>{toolRow}</View>
           {results}
         </View>
       </View>
@@ -398,7 +456,14 @@ export default function SearchScreen() {
           )}
         </View>
 
-        {filtersOpen ? filters : sortRow}
+        {filtersOpen ? (
+          filters
+        ) : (
+          <View style={{ gap: 8 }}>
+            {mapOpen ? null : sortRow}
+            {toolRow}
+          </View>
+        )}
       </ScrollView>
 
       {filtersOpen ? null : results}
@@ -419,6 +484,10 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
+  mapChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  map: { flex: 1, minHeight: 0 },
+  mapDesktop: { marginBottom: 24, borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  desktopTools: { marginBottom: 16 },
   sortChipActive: { borderColor: colors.ink, backgroundColor: colors.ink },
   sortText: { fontSize: 13, fontWeight: '600', color: colors.text },
   sortTextActive: { color: colors.surface },

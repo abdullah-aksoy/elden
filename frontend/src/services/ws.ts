@@ -10,6 +10,8 @@ type WsEvent =
   | { type: 'refresh_unread' }
   | { type: 'refresh_buyer_sales' }
   | { type: 'seller_offer_new'; listingId: string; requestId: string }
+  | { type: 'offer_update'; listingId: string; buyerId: string }
+  | { type: 'notification_new'; listingId: string; title: string; body: string }
   | { type: 'question_new'; listingId: string; questionId: string }
   | { type: 'question_update'; listingId: string; questionId: string }
   | { type: string; [k: string]: any };

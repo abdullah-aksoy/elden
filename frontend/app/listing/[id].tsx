@@ -28,7 +28,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { listingAPI, ratingAPI, purchaseAPI, paytrAPI, questionAPI, storyAPI } from '../../src/services/api';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { OfferPanel } from '../../src/components/OfferPanel';
 import { ReportModal } from '../../src/components/ReportModal';
+import { SimilarListings } from '../../src/components/SimilarListings';
+import { useOffers } from '../../src/lib/useOffers';
 import { confirmAction } from '../../src/lib/confirm';
 import { errorMessage } from '../../src/lib/errors';
 import { UploadError, uploadStoryVideo } from '../../src/lib/uploads';
@@ -97,6 +100,7 @@ export default function ListingDetailScreen() {
       sellerId: string;
     }[]
   >([]);
+  const { offers, refresh: refreshOffers } = useOffers(listing?.id, !!user && listing?.status === 'aktif');
   const [askModalVisible, setAskModalVisible] = useState(false);
   const [askText, setAskText] = useState('');
   const [askBusy, setAskBusy] = useState(false);
@@ -630,6 +634,7 @@ export default function ListingDetailScreen() {
 
   const isOwner = listing.sellerId === user?.id;
   const isActive = listing.status === 'aktif';
+  const openOffers = offers.filter((o) => o.status === 'pending' || o.status === 'accepted');
 
   const listingStatusLabel =
     listing.status === 'satıldı'
@@ -709,6 +714,41 @@ export default function ListingDetailScreen() {
         <Text style={styles.purchaseHintPositive}>
           Satış tamamlandı. Aşağıdan satıcıyı değerlendirebilirsiniz.
         </Text>
+      ) : null}
+
+      {!isActive || listing.isDemo ? null : isOwner ? (
+        openOffers.length > 0 ? (
+          <View style={styles.offers}>
+            <Text style={styles.offersTitle}>Gelen teklifler</Text>
+            {openOffers.map((offer) => (
+              <OfferPanel
+                key={offer.buyerId}
+                listingId={listing.id}
+                listingPrice={listing.price}
+                side="seller"
+                offer={offer}
+                otherName={offer.buyerName}
+                onChanged={() => void refreshOffers()}
+                onOpenChat={() => router.push(`/chat/${listing.id}/${offer.buyerId}`)}
+              />
+            ))}
+          </View>
+        ) : null
+      ) : listing.price > 1 && (!myPurchase || ['none', 'declined'].includes(myPurchase.status)) ? (
+        <View style={styles.offers}>
+          <OfferPanel
+            listingId={listing.id}
+            listingPrice={listing.price}
+            side="buyer"
+            offer={offers[0]}
+            otherName={listing.sellerName}
+            beforeOffer={requireLogin}
+            onChanged={() => {
+              void refreshOffers();
+              void fetchMyPurchase();
+            }}
+          />
+        </View>
       ) : null}
 
       <View style={styles.metaRow}>
@@ -1073,6 +1113,9 @@ export default function ListingDetailScreen() {
           <View style={styles.desktopCard}>{seller}</View>
         </View>
       </View>
+      <View style={styles.desktopSimilar}>
+        <SimilarListings listingId={listing.id} cardWidth={210} />
+      </View>
     </ScrollView>
   );
 
@@ -1132,6 +1175,8 @@ export default function ListingDetailScreen() {
             {description}
             {questions}
             {seller}
+            <View style={styles.divider} />
+            <SimilarListings listingId={listing.id} cardWidth={160} />
 
             <View style={{ height: 8 }} />
           </ScrollView>
@@ -1714,6 +1759,9 @@ const styles = StyleSheet.create({
     color: colors.ink,
     marginBottom: 12,
   },
+  offers: { gap: 10, marginBottom: 16 },
+  offersTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  desktopSimilar: { marginHorizontal: -16, marginTop: 12 },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

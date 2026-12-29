@@ -193,6 +193,55 @@ CREATE TABLE IF NOT EXISTS blocks (
   CONSTRAINT fk_blocks_blocked FOREIGN KEY (blocked_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+CREATE TABLE IF NOT EXISTS offers (
+  id CHAR(24) PRIMARY KEY,
+  seq BIGINT NOT NULL AUTO_INCREMENT,
+  listing_id CHAR(24) NOT NULL,
+  buyer_id CHAR(24) NOT NULL,
+  seller_id CHAR(24) NOT NULL,
+  price DOUBLE NOT NULL,
+  offered_by VARCHAR(10) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_offers_seq (seq),
+  KEY ix_offers_pair (listing_id, buyer_id, seq),
+  CONSTRAINT fk_offers_listing FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE,
+  CONSTRAINT fk_offers_buyer FOREIGN KEY (buyer_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_offers_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS saved_searches (
+  id CHAR(24) PRIMARY KEY,
+  user_id CHAR(24) NOT NULL,
+  search VARCHAR(200) NULL,
+  category VARCHAR(120) NULL,
+  item_condition VARCHAR(120) NULL,
+  city VARCHAR(120) NULL,
+  district VARCHAR(120) NULL,
+  min_price DOUBLE NULL,
+  max_price DOUBLE NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY ix_saved_searches_user (user_id, created_at),
+  KEY ix_saved_searches_category (category),
+  CONSTRAINT fk_saved_searches_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id CHAR(24) PRIMARY KEY,
+  user_id CHAR(24) NOT NULL,
+  listing_id CHAR(24) NOT NULL,
+  type VARCHAR(20) NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  body VARCHAR(400) NOT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_notifications_once (user_id, listing_id, type),
+  KEY ix_notifications_user (user_id, created_at),
+  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_listing FOREIGN KEY (listing_id) REFERENCES listings(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS app_flags (
   name VARCHAR(60) PRIMARY KEY,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
