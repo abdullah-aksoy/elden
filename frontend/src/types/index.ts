@@ -30,6 +30,8 @@ export interface Listing {
     count: number;
   };
   isPromoted?: boolean;
+  /** Örnek satıcının ilanı: yazışma ve satın alma kapalı. */
+  isDemo?: boolean;
   title: string;
   description: string;
   price: number;

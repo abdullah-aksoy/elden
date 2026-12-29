@@ -1,5 +1,6 @@
 "use strict";
 
+const path = require("node:path");
 const compression = require("compression");
 const cors = require("cors");
 const express = require("express");
@@ -87,6 +88,13 @@ function createApp() {
       maxAge: "30d",
       setHeaders: (res) => res.set("X-Content-Type-Options", "nosniff"),
     }),
+    (_req, _res) => {
+      throw new HttpError(404, "Bulunamadı");
+    }
+  );
+  app.use(
+    "/demo",
+    express.static(path.join(__dirname, "demo", "photos"), { index: false, immutable: true, maxAge: "30d" }),
     (_req, _res) => {
       throw new HttpError(404, "Bulunamadı");
     }

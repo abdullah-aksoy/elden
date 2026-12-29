@@ -12,7 +12,7 @@ const isActive = (listing) => listing.status === "aktif";
 
 /** İlan + satıcı + favori ve öne çıkarma bilgisi. İlk iki parametre: şimdi, bakan kullanıcı. */
 const LISTING_SQL = `
-  SELECT l.*, u.name AS seller_name, u.avatar AS seller_avatar,
+  SELECT l.*, u.name AS seller_name, u.avatar AS seller_avatar, u.is_demo AS seller_is_demo,
     u.rating_average AS seller_rating_average, u.rating_count AS seller_rating_count,
     (SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id) AS favorite_count,
     (l.status = 'aktif' AND EXISTS (SELECT 1 FROM promotions p
@@ -38,6 +38,7 @@ const listingOut = (row) => ({
   favoriteCount: row.favorite_count,
   isFavorited: Boolean(row.is_favorited),
   isPromoted: Boolean(row.is_promoted),
+  isDemo: Boolean(row.seller_is_demo),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });

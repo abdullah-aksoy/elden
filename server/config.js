@@ -64,6 +64,7 @@ const settings = {
     .split(",")
     .map((e) => e.trim())
     .filter(Boolean),
+  demoListings: str("DEMO_LISTINGS", "1") !== "0",
   smtp: {
     host: str("SMTP_HOST"),
     port: int("SMTP_PORT", 587),

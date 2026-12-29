@@ -136,6 +136,8 @@ export const adminAPI = {
   getReports: () => api.get<AdminReport[]>('/admin/reports'),
   resolveReport: (id: string, action: 'remove' | 'dismiss') =>
     api.post(`/admin/reports/${id}/resolve`, { action }),
+  getDemo: () => api.get<{ listings: number }>('/admin/demo'),
+  removeDemo: () => api.delete('/admin/demo'),
 };
 
 export const paytrAPI = {

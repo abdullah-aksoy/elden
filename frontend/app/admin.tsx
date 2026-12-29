@@ -14,12 +14,15 @@ import { colors } from '../src/theme';
 export default function AdminScreen() {
   const router = useRouter();
   const [reports, setReports] = useState<AdminReport[]>([]);
+  const [demoCount, setDemoCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setReports((await adminAPI.getReports()).data);
+      const [list, demo] = await Promise.all([adminAPI.getReports(), adminAPI.getDemo()]);
+      setReports(list.data);
+      setDemoCount(demo.data.listings);
       setError(null);
     } catch (e) {
       setError(errorMessage(e, 'Şikâyetler yüklenemedi.'));
@@ -40,6 +43,15 @@ export default function AdminScreen() {
       await load();
     } catch (e) {
       Alert.alert('Hata', errorMessage(e, 'İşlem yapılamadı.'));
+    }
+  };
+
+  const removeDemo = async () => {
+    try {
+      await adminAPI.removeDemo();
+      await load();
+    } catch (e) {
+      Alert.alert('Hata', errorMessage(e, 'Örnek ilanlar silinemedi.'));
     }
   };
 
@@ -101,6 +113,28 @@ export default function AdminScreen() {
             </View>
           </View>
         ))}
+        {demoCount > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.listing}>Örnek ilanlar</Text>
+            <Text style={styles.text}>
+              Sitede {demoCount} örnek ilan var. Gerçek ilanlar gelince hepsini tek seferde silebilirsiniz.
+            </Text>
+            <View style={styles.actions}>
+              <TouchableOpacity
+                style={[styles.button, styles.danger]}
+                onPress={() =>
+                  confirmAction('Örnek ilanları sil', 'Örnek ilanlar ve satıcıları kalıcı olarak silinecek.', {
+                    text: 'Hepsini sil',
+                    destructive: true,
+                    onPress: () => void removeDemo(),
+                  })
+                }
+              >
+                <Text style={[styles.buttonText, styles.dangerText]}>Hepsini sil</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

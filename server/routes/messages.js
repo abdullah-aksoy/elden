@@ -3,7 +3,7 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
-const { assertNotBlocked, hasBlocked } = require("../lib/blocks");
+const { assertCanContact, hasBlocked } = require("../lib/blocks");
 const { notify } = require("../lib/events");
 const { HttpError, body, checkId, newId, rateLimit } = require("../lib/http");
 const { firstImage } = require("../lib/listings");
@@ -44,7 +44,7 @@ router.post("/", rateLimit(60), async (req, res) => {
   if (receiverId === req.user.id || ![receiverId, req.user.id].includes(target.seller)) {
     throw new HttpError(400, "Bu ilan için yalnızca satıcıyla mesajlaşabilirsiniz");
   }
-  await assertNotBlocked(req.user.id, receiverId);
+  await assertCanContact(req.user.id, receiverId);
 
   const id = newId();
   await db.run("INSERT INTO messages SET ?", [

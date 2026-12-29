@@ -3,10 +3,11 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireAdmin, requireUser } = require("../lib/auth");
+const { countDemo, removeDemo } = require("../lib/demo");
 const { HttpError, body, checkId } = require("../lib/http");
 const { closeListing, firstImage } = require("../lib/listings");
 
-/** Şikâyetleri inceleme. Yalnızca ADMIN_EMAILS içindeki hesaplar girebilir. */
+/** Şikâyetleri inceleme ve örnek ilanlar. Yalnızca ADMIN_EMAILS içindeki hesaplar girebilir. */
 const router = Router();
 router.use(requireUser, requireAdmin);
 
@@ -50,6 +51,16 @@ router.post("/reports/:id/resolve", async (req, res) => {
       report.listing_id,
     ]);
   });
+  res.json({ ok: true });
+});
+
+router.get("/demo", async (_req, res) => {
+  res.json({ listings: await countDemo() });
+});
+
+/** Örnek satıcıları ve bütün ilanlarını tek seferde siler; geri gelmezler. */
+router.delete("/demo", async (_req, res) => {
+  await removeDemo();
   res.json({ ok: true });
 });
 

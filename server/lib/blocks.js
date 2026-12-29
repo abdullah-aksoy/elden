@@ -3,8 +3,11 @@
 const { db } = require("../db");
 const { HttpError } = require("./http");
 
-/** İki kişiden biri diğerini engellediyse yazışma ve teklif kapanır. */
-async function assertNotBlocked(userId, otherId) {
+/** Engel varsa ya da karşı taraf örnek satıcıysa yazışma, soru ve teklif kapalıdır. */
+async function assertCanContact(userId, otherId) {
+  if (await db.one("SELECT 1 AS ok FROM users WHERE id = ? AND is_demo = 1", [otherId])) {
+    throw new HttpError(403, "Bu bir örnek ilan. Satıcısına yazılamaz ve satın alınamaz.");
+  }
   const block = await db.one(
     `SELECT blocker_id FROM blocks
      WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)
@@ -26,4 +29,4 @@ async function hasBlocked(userId, otherId) {
   );
 }
 
-module.exports = { assertNotBlocked, hasBlocked };
+module.exports = { assertCanContact, hasBlocked };

@@ -1,0 +1,590 @@
+{
+ "users": [
+  {
+   "name": "Ece (örnek)",
+   "city": "İstanbul",
+   "district": "Kadıköy",
+   "lat": 40.99,
+   "lng": 29.03
+  },
+  {
+   "name": "Kerem (örnek)",
+   "city": "Ankara",
+   "district": "Çankaya",
+   "lat": 39.9,
+   "lng": 32.86
+  },
+  {
+   "name": "Derya (örnek)",
+   "city": "İzmir",
+   "district": "Bornova",
+   "lat": 38.46,
+   "lng": 27.22
+  },
+  {
+   "name": "Onur (örnek)",
+   "city": "Bursa",
+   "district": "Nilüfer",
+   "lat": 40.21,
+   "lng": 28.95
+  },
+  {
+   "name": "Selin (örnek)",
+   "city": "Antalya",
+   "district": "Muratpaşa",
+   "lat": 36.88,
+   "lng": 30.71
+  },
+  {
+   "name": "Barış (örnek)",
+   "city": "İstanbul",
+   "district": "Beşiktaş",
+   "lat": 41.04,
+   "lng": 29.01
+  },
+  {
+   "name": "Nazlı (örnek)",
+   "city": "Eskişehir",
+   "district": "Tepebaşı",
+   "lat": 39.78,
+   "lng": 30.51
+  },
+  {
+   "name": "Tolga (örnek)",
+   "city": "Adana",
+   "district": "Seyhan",
+   "lat": 37.0,
+   "lng": 35.32
+  }
+ ],
+ "listings": [
+  {
+   "photo": "9346a9d6.jpg",
+   "title": "MacBook Air dizüstü bilgisayar",
+   "category": "Elektronik",
+   "condition": "kullanılmış",
+   "price": 14500,
+   "text": "Günlük işler ve okul için yeterli. Şarj aletiyle birlikte.",
+   "seller": 0,
+   "credit": "Aaron Parecki",
+   "source": "https://www.flickr.com/photos/aaronpk/5471135165"
+  },
+  {
+   "photo": "39f2c5bf.jpg",
+   "title": "Kapitone berjer, gri",
+   "category": "Ev & Yaşam",
+   "condition": "az kullanılmış",
+   "price": 6200,
+   "text": "Kumaşı temiz, ayakları sağlam.",
+   "seller": 1,
+   "credit": "Maki B",
+   "source": "https://www.flickr.com/photos/82313974@N00/15874525091"
+  },
+  {
+   "photo": "0d60f649.jpg",
+   "title": "Mor ukulele",
+   "category": "Kitap & Müzik",
+   "condition": "az kullanılmış",
+   "price": 1100,
+   "text": "Yeni başlayanlar için uygun boy.",
+   "seller": 2,
+   "credit": "phrawr",
+   "source": "https://www.flickr.com/photos/phrawr/8025026663"
+  },
+  {
+   "photo": "ecd49366.jpg",
+   "title": "3 kişilik kamp çadırı",
+   "category": "Spor & Outdoor",
+   "condition": "kullanılmış",
+   "price": 1850,
+   "text": "İki sezon kullanıldı, fermuarları çalışıyor.",
+   "seller": 3,
+   "credit": "Jelle Vandebeeck",
+   "source": "https://www.flickr.com/photos/jellevandebeeck/697126180"
+  },
+  {
+   "photo": "cee971f2.jpg",
+   "title": "Lacivert deri çanta",
+   "category": "Moda & Aksesuar",
+   "condition": "az kullanılmış",
+   "price": 1400,
+   "text": "İç cepli, omuz askılı.",
+   "seller": 4,
+   "credit": "Melinda Seckington",
+   "source": "https://www.flickr.com/photos/mseckington/4666169500"
+  },
+  {
+   "photo": "5f64c897.jpg",
+   "title": "Ahşap bebek karyolası",
+   "category": "Bebek & Çocuk",
+   "condition": "az kullanılmış",
+   "price": 5400,
+   "text": "Yatak yüksekliği ayarlanabiliyor.",
+   "seller": 5,
+   "credit": "Associated Fabrication",
+   "source": "https://www.flickr.com/photos/associatedfabrication/2958912834/"
+  },
+  {
+   "photo": "d0ffe5e4.jpg",
+   "title": "Honda SS50 klasik motosiklet",
+   "category": "Araç & Yedek Parça",
+   "condition": "tamir edilmiş",
+   "price": 68000,
+   "text": "Klasik meraklısına, bakımı yapılmış.",
+   "seller": 6,
+   "credit": "tommy japan",
+   "source": "https://www.flickr.com/photos/97930879@N02/10261527106"
+  },
+  {
+   "photo": "b5ddf87d.jpg",
+   "title": "Eski model iPhone",
+   "category": "Elektronik",
+   "condition": "kullanılmış",
+   "price": 1900,
+   "text": "Koleksiyon ya da yedek telefon için.",
+   "seller": 7,
+   "credit": "homard.net",
+   "source": "https://www.flickr.com/photos/homard/3833917648"
+  },
+  {
+   "photo": "a8e8cfef.jpg",
+   "title": "KitchenAid stand mikser, kırmızı",
+   "category": "Ev & Yaşam",
+   "condition": "az kullanılmış",
+   "price": 9800,
+   "text": "Hamur ve çırpma uçlarıyla.",
+   "seller": 0,
+   "credit": "maleva apaixonada",
+   "source": "https://www.flickr.com/photos/malevagotica/5269315416"
+  },
+  {
+   "photo": "f43d5d7a.jpg",
+   "title": "Çelik kordonlu kol saati",
+   "category": "Moda & Aksesuar",
+   "condition": "az kullanılmış",
+   "price": 7500,
+   "text": "Camı çiziksiz, kordonu ayarlı.",
+   "seller": 1,
+   "credit": "DaraKero_F",
+   "source": "https://www.flickr.com/photos/darakero/10080043863"
+  },
+  {
+   "photo": "f2e4bc04.jpg",
+   "title": "Elektrikli longboard",
+   "category": "Spor & Outdoor",
+   "condition": "az kullanılmış",
+   "price": 11500,
+   "text": "Kumandası ve şarj aleti yanında.",
+   "seller": 2,
+   "credit": "Maurizio Pesce",
+   "source": "https://www.flickr.com/photos/pestoverde/15207951965"
+  },
+  {
+   "photo": "4f623cae.jpg",
+   "title": "Sega Game Gear el konsolu",
+   "category": "Hobi & Oyun",
+   "condition": "kullanılmış",
+   "price": 6900,
+   "text": "Üç oyunuyla birlikte.",
+   "seller": 3,
+   "credit": "Mike Mozart",
+   "source": "https://www.flickr.com/photos/jeepersmedia/7634770212"
+  },
+  {
+   "photo": "e20d12d0.jpg",
+   "title": "Deri ciltli eski kitap",
+   "category": "Kitap & Müzik",
+   "condition": "kullanılmış",
+   "price": 2400,
+   "text": "Cildi sağlam, sayfaları tam.",
+   "seller": 4,
+   "credit": "Rosenbach Museum & Library",
+   "source": "https://www.flickr.com/photos/rosenbach/9682176534"
+  },
+  {
+   "photo": "a8564f81.jpg",
+   "title": "Panasonic Lumix fotoğraf makinesi",
+   "category": "Elektronik",
+   "condition": "kullanılmış",
+   "price": 5200,
+   "text": "Yalnızca gövde, objektif yok.",
+   "seller": 5,
+   "credit": "jeangui111",
+   "source": "https://www.flickr.com/photos/jeangui111/9632493497"
+  },
+  {
+   "photo": "2e350086.jpg",
+   "title": "Ahşap çalışma masası, metal ayaklı",
+   "category": "Ev & Yaşam",
+   "condition": "az kullanılmış",
+   "price": 4800,
+   "text": "İki çekmeceli, demonte taşınabilir.",
+   "seller": 6,
+   "credit": "Brandon Baunach",
+   "source": "https://www.flickr.com/photos/bbaunach/1055550941"
+  },
+  {
+   "photo": "ce86a501.jpg",
+   "title": "18 inç krom jant",
+   "category": "Araç & Yedek Parça",
+   "condition": "az kullanılmış",
+   "price": 8600,
+   "text": "Tek jant fiyatıdır.",
+   "seller": 7,
+   "credit": "Mike Jenkins",
+   "source": "https://www.flickr.com/photos/57069461@N08/5564177665"
+  },
+  {
+   "photo": "97d3f807.jpg",
+   "title": "Peluş ayıcık",
+   "category": "Bebek & Çocuk",
+   "condition": "az kullanılmış",
+   "price": 250,
+   "text": "Yıkanmış, temiz.",
+   "seller": 0,
+   "credit": "Juan Tello",
+   "source": "https://www.flickr.com/photos/junctions/2937652281"
+  },
+  {
+   "photo": "830d22f9.jpg",
+   "title": "Kahverengi deri bot, 43 numara",
+   "category": "Moda & Aksesuar",
+   "condition": "az kullanılmış",
+   "price": 2300,
+   "text": "Birkaç kez giyildi.",
+   "seller": 1,
+   "credit": "Kevin Wu",
+   "source": "https://www.flickr.com/photos/buyeasyshop/5612151141"
+  },
+  {
+   "photo": "303b2fb2.jpg",
+   "title": "Bas gitar, siyah",
+   "category": "Kitap & Müzik",
+   "condition": "kullanılmış",
+   "price": 9400,
+   "text": "Telleri yeni değişti.",
+   "seller": 2,
+   "credit": "Antti Väyrynen",
+   "source": "https://www.flickr.com/photos/97624059@N07/9219899565"
+  },
+  {
+   "photo": "6b35f904.jpg",
+   "title": "Wilson basketbol topu",
+   "category": "Spor & Outdoor",
+   "condition": "kullanılmış",
+   "price": 650,
+   "text": "Dış sahada kullanıldı.",
+   "seller": 3,
+   "credit": "phylevn",
+   "source": "https://www.flickr.com/photos/phylevn/2519043198"
+  },
+  {
+   "photo": "b74e6caf.jpg",
+   "title": "Bakır çaydanlık",
+   "category": "Diğer",
+   "condition": "kullanılmış",
+   "price": 1750,
+   "text": "El yapımı, dekor için de uygun.",
+   "seller": 4,
+   "credit": "Old Rollei",
+   "source": "https://www.flickr.com/photos/oldweston/6244640734"
+  },
+  {
+   "photo": "acb9019c.jpg",
+   "title": "Razer mekanik klavye",
+   "category": "Elektronik",
+   "condition": "az kullanılmış",
+   "price": 2100,
+   "text": "Yeşil ışıklı, tüm tuşları çalışıyor.",
+   "seller": 5,
+   "credit": "osman gucel",
+   "source": "https://www.flickr.com/photos/126089327@N04/14714880858"
+  },
+  {
+   "photo": "4075b7fd.jpg",
+   "title": "Hasır başlıklı masa lambası",
+   "category": "Ev & Yaşam",
+   "condition": "az kullanılmış",
+   "price": 780,
+   "text": "Ampulüyle birlikte.",
+   "seller": 6,
+   "credit": "Rodrigo Senna",
+   "source": "https://www.flickr.com/photos/negativz/11966369"
+  },
+  {
+   "photo": "68ce7816.jpg",
+   "title": "Kırmızı kabin boy valiz",
+   "category": "Moda & Aksesuar",
+   "condition": "yeni",
+   "price": 1650,
+   "text": "Dört tekerlekli, etiketi üzerinde.",
+   "seller": 7,
+   "credit": "Rhian",
+   "source": "https://www.flickr.com/photos/rhian/14758176429"
+  },
+  {
+   "photo": "33ac3bd2.jpg",
+   "title": "2x2 zeka küpü",
+   "category": "Hobi & Oyun",
+   "condition": "yeni",
+   "price": 180,
+   "text": "Hızlı dönüyor, renkleri canlı.",
+   "seller": 0,
+   "credit": "aeiss",
+   "source": "https://www.flickr.com/photos/ohaithar/4358661242"
+  },
+  {
+   "photo": "7ee52d25.jpg",
+   "title": "Kapüşonlu çocuk hırkası, 2 yaş",
+   "category": "Bebek & Çocuk",
+   "condition": "az kullanılmış",
+   "price": 320,
+   "text": "Lacivert, fermuarlı.",
+   "seller": 1,
+   "credit": "Inga Munsinger Cotton",
+   "source": "https://www.flickr.com/photos/ingamun/979878994"
+  },
+  {
+   "photo": "3caa8a90.jpg",
+   "title": "Yaz lastiği, tek",
+   "category": "Araç & Yedek Parça",
+   "condition": "kullanılmış",
+   "price": 900,
+   "text": "Diş derinliği iyi durumda.",
+   "seller": 2,
+   "credit": "cmonville",
+   "source": "https://www.flickr.com/photos/4x4paper/5499531544"
+  },
+  {
+   "photo": "20d50fc9.jpg",
+   "title": "Olympus OM filmli fotoğraf makinesi",
+   "category": "Hobi & Oyun",
+   "condition": "kullanılmış",
+   "price": 6800,
+   "text": "50 mm objektifiyle.",
+   "seller": 3,
+   "credit": "Tim Williams",
+   "source": "https://www.flickr.com/photos/timmythesuk/195779313"
+  },
+  {
+   "photo": "71e9d923.jpg",
+   "title": "Saeco otomatik kahve makinesi",
+   "category": "Ev & Yaşam",
+   "condition": "tamir edilmiş",
+   "price": 7900,
+   "text": "Bakımı yapıldı, sorunsuz çalışıyor.",
+   "seller": 4,
+   "credit": "kellinahandbasket",
+   "source": "https://www.flickr.com/photos/kellinahandbasket/121745646"
+  },
+  {
+   "photo": "5ed857f6.jpg",
+   "title": "Dunlop tenis raketi ve kılıfı",
+   "category": "Spor & Outdoor",
+   "condition": "kullanılmış",
+   "price": 850,
+   "text": "Kordajı değişmeli.",
+   "seller": 5,
+   "credit": "Celestial Emporium",
+   "source": "https://www.flickr.com/photos/128067141@N07/15157111178"
+  },
+  {
+   "photo": "2cc94d71.jpg",
+   "title": "Keman, yayıyla birlikte",
+   "category": "Kitap & Müzik",
+   "condition": "az kullanılmış",
+   "price": 4300,
+   "text": "Öğrenci kemanı, kutusu var.",
+   "seller": 6,
+   "credit": "born1945",
+   "source": "https://www.flickr.com/photos/12567713@N00/501589455"
+  },
+  {
+   "photo": "eb78ca30.jpg",
+   "title": "JVC kablolu kulaklık",
+   "category": "Elektronik",
+   "condition": "az kullanılmış",
+   "price": 700,
+   "text": "Kulak üstü, sesi net.",
+   "seller": 7,
+   "credit": "stephendotcarter",
+   "source": "https://www.flickr.com/photos/stephendotcarter/4575228865/"
+  },
+  {
+   "photo": "0a262586.jpg",
+   "title": "Yuvarlak cam masa",
+   "category": "Ev & Yaşam",
+   "condition": "az kullanılmış",
+   "price": 5600,
+   "text": "Ahşap ayaklı, 4 kişilik.",
+   "seller": 0,
+   "credit": "John Cruz",
+   "source": "https://www.flickr.com/photos/96920823@N03/8939959906"
+  },
+  {
+   "photo": "3777bfb3.jpg",
+   "title": "Mor çerçeveli güneş gözlüğü",
+   "category": "Moda & Aksesuar",
+   "condition": "az kullanılmış",
+   "price": 900,
+   "text": "Kılıfıyla birlikte.",
+   "seller": 1,
+   "credit": "AMGW Agency",
+   "source": "https://www.flickr.com/photos/amgwagency/9009017621"
+  },
+  {
+   "photo": "ca42379c.jpg",
+   "title": "Süslü ciltli antika kitap",
+   "category": "Kitap & Müzik",
+   "condition": "kullanılmış",
+   "price": 3200,
+   "text": "Koleksiyonluk, İngilizce.",
+   "seller": 2,
+   "credit": "Thomas Fisher Rare Book Library, UofT",
+   "source": "https://www.flickr.com/photos/thomasfisherlibrary/12523551933"
+  },
+  {
+   "photo": "72097de2.jpg",
+   "title": "Salomon paten, 42 numara",
+   "category": "Spor & Outdoor",
+   "condition": "kullanılmış",
+   "price": 1500,
+   "text": "Tekerleri sağlam.",
+   "seller": 3,
+   "credit": "eheçåtzin ::  ::.",
+   "source": "https://www.flickr.com/photos/ehecatzin/73626569/"
+  },
+  {
+   "photo": "68a80af6.jpg",
+   "title": "Lexmark lazer yazıcı",
+   "category": "Elektronik",
+   "condition": "kullanılmış",
+   "price": 1800,
+   "text": "Siyah beyaz, toneri yarı dolu.",
+   "seller": 4,
+   "credit": "Sir Adavis",
+   "source": "https://www.flickr.com/photos/siradavis/2148761728"
+  },
+  {
+   "photo": "de8a8b01.jpg",
+   "title": "Deri ofis koltuğu",
+   "category": "Ev & Yaşam",
+   "condition": "kullanılmış",
+   "price": 2900,
+   "text": "Yüksekliği ayarlanıyor.",
+   "seller": 5,
+   "credit": "David Jackmanson",
+   "source": "https://www.flickr.com/photos/djackmanson/15094204324"
+  },
+  {
+   "photo": "3bf116cf.jpg",
+   "title": "Lacivert topuklu ayakkabı, 38 numara",
+   "category": "Moda & Aksesuar",
+   "condition": "yeni",
+   "price": 1200,
+   "text": "Hiç giyilmedi.",
+   "seller": 6,
+   "credit": "Prat PR",
+   "source": "https://www.flickr.com/photos/pratpr/10166814523"
+  },
+  {
+   "photo": "021c5e0a.jpg",
+   "title": "Motosiklet ön tekeri, mavi jant",
+   "category": "Araç & Yedek Parça",
+   "condition": "kullanılmış",
+   "price": 2600,
+   "text": "Lastiği üzerinde.",
+   "seller": 7,
+   "credit": "rob \"hairyboy\" haynes",
+   "source": "https://www.flickr.com/photos/653/11030651905"
+  },
+  {
+   "photo": "f46abc3b.jpg",
+   "title": "Büyük boy trekking sırt çantası",
+   "category": "Spor & Outdoor",
+   "condition": "kullanılmış",
+   "price": 2200,
+   "text": "Bel destekli, yağmurluğu var.",
+   "seller": 0,
+   "credit": "krebsmaus07",
+   "source": "https://www.flickr.com/photos/koadla/2442701255"
+  },
+  {
+   "photo": "3c0c3851.jpg",
+   "title": "Mavi çiçekli çocuk elbisesi",
+   "category": "Bebek & Çocuk",
+   "condition": "az kullanılmış",
+   "price": 280,
+   "text": "Pamuklu, 3 yaş.",
+   "seller": 1,
+   "credit": "Nancy Sims",
+   "source": "https://www.flickr.com/photos/pugno_muliebriter/3575982611"
+  },
+  {
+   "photo": "b28a041b.jpg",
+   "title": "Beko çamaşır makinesi",
+   "category": "Ev & Yaşam",
+   "condition": "kullanılmış",
+   "price": 5500,
+   "text": "Çalışır durumda, taşıma alıcıya ait.",
+   "seller": 2,
+   "credit": "Mark Hillary",
+   "source": "https://www.flickr.com/photos/markhillary/2473522040"
+  },
+  {
+   "photo": "4a1aaadf.jpg",
+   "title": "Dijital piyano, 88 tuş",
+   "category": "Kitap & Müzik",
+   "condition": "az kullanılmış",
+   "price": 16500,
+   "text": "Ayağı ve pedalıyla.",
+   "seller": 3,
+   "credit": "Wojciech Latawiec",
+   "source": "https://www.flickr.com/photos/wlatawiec/15708839457"
+  },
+  {
+   "photo": "8fea5f00.jpg",
+   "title": "Kırmızı el dürbünü",
+   "category": "Spor & Outdoor",
+   "condition": "az kullanılmış",
+   "price": 600,
+   "text": "Hafif, çantada taşınır.",
+   "seller": 4,
+   "credit": "Michael Stahnke",
+   "source": "https://www.flickr.com/photos/mastahnke/2601672275"
+  },
+  {
+   "photo": "654ebe7b.jpg",
+   "title": "Ayaklı sarkaçlı saat",
+   "category": "Diğer",
+   "condition": "tamir gerekli",
+   "price": 8500,
+   "text": "Mekanizması bakım istiyor.",
+   "seller": 5,
+   "credit": "Mechatronics Guy",
+   "source": "https://www.flickr.com/photos/38462165@N05/10792891903"
+  },
+  {
+   "photo": "c48aabba.jpg",
+   "title": "Kenmore dikiş makinesi",
+   "category": "Ev & Yaşam",
+   "condition": "kullanılmış",
+   "price": 3400,
+   "text": "Düz ve zikzak dikiş yapıyor.",
+   "seller": 6,
+   "credit": "Mark Baylor",
+   "source": "https://www.flickr.com/photos/baylors/5356662711"
+  },
+  {
+   "photo": "330cc7e2.jpg",
+   "title": "Bilgisayar monitörü",
+   "category": "Elektronik",
+   "condition": "kullanılmış",
+   "price": 1600,
+   "text": "Güç kablosu yanında.",
+   "seller": 7,
+   "credit": "David Mellis",
+   "source": "https://www.flickr.com/photos/mellis/4802197370"
+  }
+ ]
+}
