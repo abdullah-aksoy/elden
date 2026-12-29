@@ -13,7 +13,7 @@ export const MOBILE_LISTING_LIMIT = 20;
 /** Masaüstünde form sayfalarının genişliği. */
 export const FORM_MAX_WIDTH = 760;
 /** ScrollView kaydırma çubuğunun kapladığı yer. */
-const SCROLLBAR = 16;
+export const SCROLLBAR = 16;
 const GRID_GAP = 16;
 
 /** Telefon uygulamasında her zaman false; düzen orada hiç değişmez. */
