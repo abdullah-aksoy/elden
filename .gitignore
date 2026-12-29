@@ -5,6 +5,7 @@
 # .env.production, .env.backup vb. yanlışlıkla commit edilmesin
 .env.*
 !.env.example
+!.env.hostinger.example
 !**/.env.example
 
 # --- Python ---
@@ -111,3 +112,8 @@ logs/
 # --- Test ---
 coverage/
 .nyc_output/
+
+# Yayına hazır web çıktısı (npm run build:web) repoda tutulur
+!web/**/node_modules/
+!web/**
+!server/schema.sql

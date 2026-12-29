@@ -1,174 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { AppState, AppStateStatus, DeviceEventEmitter } from 'react-native';
-import { Tabs, useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTabBarStyleProps } from '../../src/lib/tabBarInsets';
-import { messageAPI, purchaseAPI } from '../../src/services/api';
-import { MESSAGE_UNREAD_REFRESH } from '../../src/lib/messageUnreadEvents';
-import { BUYER_SALE_NOTIFICATIONS_REFRESH } from '../../src/lib/buyerSaleNotificationEvents';
-import { wsClient } from '../../src/services/ws';
-import { showInAppBanner } from '../../src/components/InAppBanner';
+import { useIsDesktop } from '../../src/lib/responsive';
+import { useNavBadges } from '../../src/lib/useNavBadges';
+import { colors } from '../../src/theme';
 
 export default function TabLayout() {
   const tabBarStyle = useTabBarStyleProps();
-  const router = useRouter();
-  const [unreadTotal, setUnreadTotal] = useState(0);
-  const [buyerSaleNotifyCount, setBuyerSaleNotifyCount] = useState(0);
-  const [sellerOfferCount, setSellerOfferCount] = useState(0);
-  const unreadFetchRef = useRef<{ lastAt: number; timer: any | null; inFlight: boolean }>({
-    lastAt: 0,
-    timer: null,
-    inFlight: false,
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    const ref = unreadFetchRef.current;
-    const fetchUnreadNow = async () => {
-      if (ref.inFlight) return;
-      ref.inFlight = true;
-      try {
-        const { data } = await messageAPI.getUnreadCount();
-        if (!cancelled) setUnreadTotal(typeof data?.total === 'number' ? data.total : 0);
-      } catch {
-        if (!cancelled) setUnreadTotal(0);
-      } finally {
-        ref.inFlight = false;
-      }
-    };
-    const fetchUnread = () => {
-      const now = Date.now();
-      const minGapMs = 1500;
-      const dt = now - ref.lastAt;
-      if (dt >= minGapMs) {
-        ref.lastAt = now;
-        void fetchUnreadNow();
-        return;
-      }
-      if (ref.timer) return;
-      ref.timer = setTimeout(() => {
-        ref.timer = null;
-        ref.lastAt = Date.now();
-        void fetchUnreadNow();
-      }, Math.max(0, minGapMs - dt));
-    };
-
-    fetchUnread();
-    const onAppState = (state: AppStateStatus) => {
-      if (state === 'active') fetchUnread();
-    };
-    const sub = AppState.addEventListener('change', onAppState);
-    const ev = DeviceEventEmitter.addListener(MESSAGE_UNREAD_REFRESH, fetchUnread);
-    const offWs = wsClient.on((evt) => {
-      if (evt.type === 'refresh_unread') fetchUnread();
-    });
-    void wsClient.connect();
-    return () => {
-      cancelled = true;
-      if (ref.timer) {
-        clearTimeout(ref.timer);
-        ref.timer = null;
-      }
-      sub.remove();
-      ev.remove();
-      offWs();
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const fetchBuyerSaleCount = async () => {
-      try {
-        const { data } = await purchaseAPI.getBuyerPendingConfirmations();
-        const n = Array.isArray(data) ? data.length : 0;
-        if (!cancelled) setBuyerSaleNotifyCount(n);
-      } catch {
-        if (!cancelled) setBuyerSaleNotifyCount(0);
-      }
-    };
-
-    void fetchBuyerSaleCount();
-    const fetchSellerOfferCount = async () => {
-      try {
-        const { data } = await purchaseAPI.getSellerPending();
-        const n = Array.isArray(data) ? data.length : 0;
-        if (!cancelled) setSellerOfferCount(n);
-      } catch {
-        if (!cancelled) setSellerOfferCount(0);
-      }
-    };
-    void fetchSellerOfferCount();
-    const onAppState = (state: AppStateStatus) => {
-      if (state === 'active') {
-        void fetchBuyerSaleCount();
-        void fetchSellerOfferCount();
-      }
-    };
-    const sub = AppState.addEventListener('change', onAppState);
-    const ev = DeviceEventEmitter.addListener(BUYER_SALE_NOTIFICATIONS_REFRESH, fetchBuyerSaleCount);
-    const offWs = wsClient.on((evt) => {
-      if (evt.type === 'refresh_buyer_sales') void fetchBuyerSaleCount();
-      if (evt.type === 'seller_offer_new') void fetchSellerOfferCount();
-    });
-    void wsClient.connect();
-    return () => {
-      cancelled = true;
-      sub.remove();
-      ev.remove();
-      offWs();
-    };
-  }, []);
-
-  useEffect(() => {
-    const off = wsClient.on((evt) => {
-      if (evt.type === 'message_new') {
-        const m = (evt as any).message;
-        const listingId = String(m?.listingId || '');
-        const otherUserId = String(m?.senderId || '');
-        const title = 'New message';
-        const body = String(m?.text || '').trim() || (m?.image ? 'Photo' : 'New message');
-        showInAppBanner({
-          title,
-          body,
-          onPress: () => {
-            if (listingId && otherUserId) router.push(`/chat/${listingId}/${otherUserId}`);
-            else router.push('/(tabs)/messages');
-          },
-        });
-      }
-      if (evt.type === 'seller_offer_new') {
-        const listingId = String((evt as any).listingId || '');
-        showInAppBanner({
-          title: 'New offer',
-          body: 'You received a new offer.',
-          onPress: () => {
-            if (listingId) router.push(`/listing/${listingId}`);
-            else router.push('/(tabs)/profile');
-          },
-        });
-      }
-    });
-    return () => off();
-  }, [router]);
-
-  const messagesBadge =
-    unreadTotal > 0 ? (unreadTotal > 99 ? '99+' : unreadTotal) : undefined;
-
-  const profileBadge =
-    buyerSaleNotifyCount + sellerOfferCount > 0
-      ? buyerSaleNotifyCount + sellerOfferCount > 99
-        ? '99+'
-        : buyerSaleNotifyCount + sellerOfferCount
-      : undefined;
+  const isDesktop = useIsDesktop();
+  const { messagesBadge, profileBadge } = useNavBadges(!isDesktop);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: '#ff3b30',
-        tabBarInactiveTintColor: '#999',
-        tabBarStyle,
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.muted,
+        // Masaüstünde menü üstte (DesktopHeader).
+        tabBarStyle: isDesktop ? { display: 'none' } : tabBarStyle,
+        tabBarBadgeStyle: { backgroundColor: colors.brand, color: colors.surface },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
@@ -179,21 +31,29 @@ export default function TabLayout() {
         name="home"
         options={{
           title: 'Ana Sayfa',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
           title: 'Ara',
-          tabBarIcon: ({ color, size }) => <Ionicons name="search" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'search' : 'search-outline'} size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="add-listing"
         options={{
-          title: 'İlan Ekle',
-          tabBarIcon: ({ color, size }) => <Ionicons name="add-circle" size={size} color={color} />,
+          title: 'İlan ver',
+          tabBarIcon: () => (
+            <View style={styles.sell}>
+              <Ionicons name="add" size={22} color={colors.surface} />
+            </View>
+          ),
         }}
       />
       <Tabs.Screen
@@ -201,7 +61,9 @@ export default function TabLayout() {
         options={{
           title: 'Mesajlar',
           tabBarBadge: messagesBadge,
-          tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'chatbubbles' : 'chatbubbles-outline'} size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -209,9 +71,22 @@ export default function TabLayout() {
         options={{
           title: 'Profil',
           tabBarBadge: profileBadge,
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />
+          ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  sell: {
+    width: 44,
+    height: 28,
+    borderRadius: 10,
+    backgroundColor: colors.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

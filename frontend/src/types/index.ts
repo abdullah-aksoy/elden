@@ -14,6 +14,10 @@ export interface User {
     count: number;
   };
   createdAt: string;
+  /** Yalnızca kendi hesabında gelir. */
+  isAdmin?: boolean;
+  /** Başkasının profilinde: bakan kişi bu kullanıcıyı engelledi mi. */
+  isBlocked?: boolean;
 }
 
 export interface Listing {
@@ -26,6 +30,8 @@ export interface Listing {
     count: number;
   };
   isPromoted?: boolean;
+  /** Örnek satıcının ilanı: yazışma ve satın alma kapalı. */
+  isDemo?: boolean;
   title: string;
   description: string;
   price: number;
@@ -131,4 +137,36 @@ export interface BuyerPurchaseHistoryItem {
   sellerId: string;
   sellerName: string;
   confirmedAt: string;
+}
+
+export interface ChatInfo {
+  listingTitle: string;
+  listingPrice: number;
+  listingImage: string | null;
+  listingStatus: string;
+  sellerId: string;
+  otherUserName: string;
+  otherUserAvatar: string | null;
+  isBlocked: boolean;
+}
+
+export interface BoostPackage {
+  id: string;
+  hours: number;
+  scope: 'category' | 'city' | 'global';
+  amountKurus: number;
+}
+
+export interface AdminReport {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  listingImage: string | null;
+  listingStatus: string;
+  sellerId: string;
+  sellerName: string;
+  reporterName: string;
+  reason: string;
+  description: string | null;
+  createdAt: string;
 }

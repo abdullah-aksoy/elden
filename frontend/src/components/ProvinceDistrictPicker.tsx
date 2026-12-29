@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,14 @@ import {
   Modal,
   FlatList,
   TextInput,
-  ActivityIndicator,
   Pressable,
   Keyboard,
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { fetchProvinces, fetchDistrictsForProvince, ProvinceRow, DistrictRow } from '../services/turkiyeApi';
+import { PROVINCES, districtsOf } from '../services/turkiyeApi';
+import { useIsDesktop } from '../lib/responsive';
+import { colors } from '../theme';
 
 const SCREEN_H = Dimensions.get('window').height;
 const MODAL_LIST_MIN_H = Math.round(SCREEN_H * 0.45);
@@ -38,92 +39,38 @@ export function ProvinceDistrictPicker({
   onDistrictChange,
   compact,
 }: Props) {
-  const [provinces, setProvinces] = useState<ProvinceRow[]>([]);
-  const [districts, setDistricts] = useState<DistrictRow[]>([]);
-  const [provinceId, setProvinceId] = useState<number | null>(null);
-  const [loadingProvinces, setLoadingProvinces] = useState(true);
-  const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [provModal, setProvModal] = useState(false);
   const [distModal, setDistModal] = useState(false);
   const [provQuery, setProvQuery] = useState('');
   const [distQuery, setDistQuery] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const p = await fetchProvinces();
-        if (!cancelled) setProvinces(p);
-      } catch {
-        if (!cancelled) setProvinces([]);
-      } finally {
-        if (!cancelled) setLoadingProvinces(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const districts = districtsOf(city);
 
-  useEffect(() => {
-    if (!city || provinces.length === 0) {
-      if (!city) setProvinceId(null);
-      return;
-    }
-    const p = provinces.find((x) => x.name === city);
-    setProvinceId(p?.id ?? null);
-  }, [city, provinces]);
-
-  useEffect(() => {
-    if (provinceId == null) {
-      setDistricts([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingDistricts(true);
-    (async () => {
-      try {
-        const d = await fetchDistrictsForProvince(provinceId);
-        if (!cancelled) setDistricts(d);
-      } catch {
-        if (!cancelled) setDistricts([]);
-      } finally {
-        if (!cancelled) setLoadingDistricts(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [provinceId]);
-
-  const selectProvince = (p: ProvinceRow) => {
-    setProvinceId(p.id);
-    onCityChange(p.name);
+  const selectProvince = (name: string) => {
+    onCityChange(name);
     onDistrictChange('');
     setProvModal(false);
     setProvQuery('');
     Keyboard.dismiss();
   };
 
-  const selectDistrict = (d: DistrictRow) => {
-    onDistrictChange(d.name);
+  const selectDistrict = (name: string) => {
+    onDistrictChange(name);
     setDistModal(false);
     setDistQuery('');
     Keyboard.dismiss();
   };
 
-  const filteredProvinces = useMemo(() => {
-    const q = norm(provQuery);
-    if (!q) return provinces;
-    return provinces.filter((p) => norm(p.name).includes(q));
-  }, [provinces, provQuery]);
+  // Aramada seçim geri alınabilsin diye listenin başında boş seçenek bulunur.
+  const search = (list: string[], query: string) => {
+    const q = norm(query);
+    if (q) return list.filter((name) => norm(name).includes(q));
+    return compact ? ['', ...list] : list;
+  };
+  const filteredProvinces = search(PROVINCES, provQuery);
+  const filteredDistricts = search(districts, distQuery);
 
-  const filteredDistricts = useMemo(() => {
-    const q = norm(distQuery);
-    if (!q) return districts;
-    return districts.filter((d) => norm(d.name).includes(q));
-  }, [districts, distQuery]);
-
+  const isDesktop = useIsDesktop();
   const labelStyle = compact ? styles.labelCompact : styles.label;
   const rowStyle = compact ? styles.rowCompact : styles.row;
 
@@ -138,19 +85,12 @@ export function ProvinceDistrictPicker({
               Keyboard.dismiss();
               setProvModal(true);
             }}
-            disabled={loadingProvinces}
             activeOpacity={0.7}
           >
-            {loadingProvinces ? (
-              <ActivityIndicator size="small" color="#ff3b30" />
-            ) : (
-              <>
-                <Text style={[styles.selectorText, !city && styles.placeholder]} numberOfLines={1}>
-                  {city || 'İl seçin'}
+            <Text style={[styles.selectorText, !city && styles.placeholder]} numberOfLines={1}>
+                  {city || (compact ? 'Tüm Türkiye' : 'İl seçin')}
                 </Text>
-                <Ionicons name="chevron-down" size={20} color="#666" />
-              </>
-            )}
+                <Ionicons name="chevron-down" size={20} color={colors.text} />
           </TouchableOpacity>
         </View>
         <View style={styles.field}>
@@ -159,57 +99,51 @@ export function ProvinceDistrictPicker({
             style={[
               styles.selector,
               compact && styles.selectorCompact,
-              !provinceId && styles.selectorDisabled,
+              !districts.length && styles.selectorDisabled,
             ]}
             onPress={() => {
-              if (!provinceId) return;
+              if (!districts.length) return;
               Keyboard.dismiss();
               setDistModal(true);
             }}
-            disabled={!provinceId || loadingDistricts}
+            disabled={!districts.length}
             activeOpacity={0.7}
           >
-            {loadingDistricts ? (
-              <ActivityIndicator size="small" color="#999" />
-            ) : (
-              <>
-                <Text style={[styles.selectorText, !district && styles.placeholder]} numberOfLines={1}>
-                  {district || 'İlçe seçin'}
+            <Text style={[styles.selectorText, !district && styles.placeholder]} numberOfLines={1}>
+                  {district || (compact ? 'Tüm ilçeler' : 'İlçe seçin')}
                 </Text>
-                <Ionicons name="chevron-down" size={20} color={provinceId ? '#666' : '#ccc'} />
-              </>
-            )}
+                <Ionicons name="chevron-down" size={20} color={districts.length ? colors.text : colors.faint} />
           </TouchableOpacity>
         </View>
       </View>
 
       <Modal visible={provModal} animationType="slide" transparent onRequestClose={() => setProvModal(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setProvModal(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.modalOverlay, isDesktop && styles.modalOverlayDesktop]} onPress={() => setProvModal(false)}>
+          <Pressable style={[styles.modalCard, isDesktop && styles.modalCardDesktop]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>İl seçin</Text>
               <TouchableOpacity onPress={() => setProvModal(false)} hitSlop={12}>
-                <Ionicons name="close" size={28} color="#333" />
+                <Ionicons name="close" size={28} color={colors.ink} />
               </TouchableOpacity>
             </View>
             <TextInput
               style={styles.searchInput}
               placeholder="İl ara..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={provQuery}
               onChangeText={setProvQuery}
             />
             <View style={styles.modalListWrap}>
               <FlatList
                 data={filteredProvinces}
-                keyExtractor={(item) => String(item.id)}
+                keyExtractor={(item) => item}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 style={styles.modalList}
                 contentContainerStyle={styles.modalListContent}
                 renderItem={({ item }) => (
                   <TouchableOpacity style={styles.listItem} onPress={() => selectProvince(item)}>
-                    <Text style={styles.listItemText}>{item.name}</Text>
+                    <Text style={styles.listItemText}>{item || 'Tüm Türkiye'}</Text>
                   </TouchableOpacity>
                 )}
               />
@@ -219,32 +153,32 @@ export function ProvinceDistrictPicker({
       </Modal>
 
       <Modal visible={distModal} animationType="slide" transparent onRequestClose={() => setDistModal(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setDistModal(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.modalOverlay, isDesktop && styles.modalOverlayDesktop]} onPress={() => setDistModal(false)}>
+          <Pressable style={[styles.modalCard, isDesktop && styles.modalCardDesktop]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>İlçe seçin</Text>
               <TouchableOpacity onPress={() => setDistModal(false)} hitSlop={12}>
-                <Ionicons name="close" size={28} color="#333" />
+                <Ionicons name="close" size={28} color={colors.ink} />
               </TouchableOpacity>
             </View>
             <TextInput
               style={styles.searchInput}
               placeholder="İlçe ara..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={distQuery}
               onChangeText={setDistQuery}
             />
             <View style={styles.modalListWrap}>
               <FlatList
                 data={filteredDistricts}
-                keyExtractor={(item) => String(item.id)}
+                keyExtractor={(item) => item}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 style={styles.modalList}
                 contentContainerStyle={styles.modalListContent}
                 renderItem={({ item }) => (
                   <TouchableOpacity style={styles.listItem} onPress={() => selectDistrict(item)}>
-                    <Text style={styles.listItemText}>{item.name}</Text>
+                    <Text style={styles.listItemText}>{item || 'Tüm ilçeler'}</Text>
                   </TouchableOpacity>
                 )}
               />
@@ -276,26 +210,26 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 8,
   },
   labelCompact: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#555',
+    color: colors.text,
     marginBottom: 6,
   },
   selector: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
     minHeight: 52,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
   },
   selectorCompact: {
     paddingVertical: 12,
@@ -307,11 +241,11 @@ const styles = StyleSheet.create({
   selectorText: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
     marginRight: 8,
   },
   placeholder: {
-    color: '#999',
+    color: colors.muted,
   },
   modalOverlay: {
     flex: 1,
@@ -319,12 +253,20 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: '88%',
     paddingBottom: 24,
     overflow: 'hidden',
+  },
+  modalOverlayDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCardDesktop: {
+    width: 440,
+    borderRadius: 16,
   },
   modalListWrap: {
     minHeight: MODAL_LIST_MIN_H,
@@ -337,23 +279,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.line,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   searchInput: {
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 8,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   modalList: {
     flex: 1,
@@ -366,10 +308,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.line,
   },
   listItemText: {
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
 });

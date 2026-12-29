@@ -10,14 +10,15 @@
     },
     "preview": {
       "distribution": "internal",
+      "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_BACKEND_URL": "https://your-api.example.com"
+        "EXPO_PUBLIC_BACKEND_URL": "https://elden.aaksoy.com"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_BACKEND_URL": "https://your-api.example.com"
+        "EXPO_PUBLIC_BACKEND_URL": "https://elden.aaksoy.com"
       }
     }
   },

@@ -20,23 +20,14 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { listingAPI } from '../../src/services/api';
 import { markListingJustPublished } from '../../src/lib/listingPublishFeedback';
+import { FORM_MAX_WIDTH, useIsDesktop } from '../../src/lib/responsive';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
 import { uploadImageToR2 } from '../../src/lib/uploads';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { CATEGORIES, CONDITIONS } from '../../src/lib/catalog';
+import { errorMessage } from '../../src/lib/errors';
+import { colors } from '../../src/theme';
 
-const CATEGORIES = [
-  'Elektronik',
-  'Ev & Yaşam',
-  'Moda & Aksesuar',
-  'Araç & Yedek Parça',
-  'Hobi & Oyun',
-  'Spor & Outdoor',
-  'Kitap & Müzik',
-  'Bebek & Çocuk',
-  'Diğer',
-];
-
-const CONDITIONS = ['yeni', 'az kullanılmış', 'kullanılmış', 'tamir edilmiş', 'tamir gerekli'];
 const MAX_PRICE = 1_000_000_000;
 
 function normalizePriceInput(raw: string): string {
@@ -65,6 +56,7 @@ export default function AddListingScreen() {
   const [locationGpsAcquired, setLocationGpsAcquired] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const isDesktop = useIsDesktop();
   const tabBottomPad = useTabContentBottomPadding();
 
   useEffect(() => {
@@ -85,7 +77,7 @@ export default function AddListingScreen() {
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('izin Gerekli', 'Galeri erişimi için izin vermeniz gerekiyor');
+      Alert.alert('İzin Gerekli', 'Galeri erişimi için izin vermeniz gerekiyor');
       return;
     }
 
@@ -106,10 +98,10 @@ export default function AddListingScreen() {
           mimeType: (asset as any).mimeType,
           fileName: (asset as any).fileName,
         });
-        setImages([...images, url]);
+        setImages((prev) => [...prev, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
-        Alert.alert('Hata', `Resim yuklenemedi${info}`);
+        Alert.alert('Hata', `Resim yüklenemedi${info}`);
       }
     }
   };
@@ -122,7 +114,7 @@ export default function AddListingScreen() {
 
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('izin Gerekli', 'Kamera erişimi için izin vermeniz gerekiyor');
+      Alert.alert('İzin Gerekli', 'Kamera erişimi için izin vermeniz gerekiyor');
       return;
     }
 
@@ -142,10 +134,10 @@ export default function AddListingScreen() {
           mimeType: (asset as any).mimeType,
           fileName: (asset as any).fileName,
         });
-        setImages([...images, url]);
+        setImages((prev) => [...prev, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
-        Alert.alert('Hata', `Resim yuklenemedi${info}`);
+        Alert.alert('Hata', `Resim yüklenemedi${info}`);
       }
     }
   };
@@ -218,7 +210,7 @@ export default function AddListingScreen() {
     }
     const priceNum = Number(String(price).replace(',', '.'));
     if (!Number.isFinite(priceNum) || priceNum < 0 || priceNum > MAX_PRICE) {
-      Alert.alert('Hata', `Fiyat 0 ile ${MAX_PRICE.toLocaleString('tr-TR')} arasinda olmali.`);
+      Alert.alert('Hata', `Fiyat 0 ile ${MAX_PRICE.toLocaleString('tr-TR')} arasında olmalı.`);
       return;
     }
 
@@ -269,8 +261,8 @@ export default function AddListingScreen() {
       setLoading(false);
       didNavigate = true;
       router.replace(`/listing/${newId}`);
-    } catch (error: any) {
-      Alert.alert('Hata', error.response?.data?.detail || 'Bir hata oluştu');
+    } catch (error) {
+      Alert.alert('Hata', errorMessage(error, 'İlan yayınlanamadı.'));
     } finally {
       if (!didNavigate) {
         setLoading(false);
@@ -284,14 +276,14 @@ export default function AddListingScreen() {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
+        <View style={[styles.header, isDesktop && styles.desktopForm, isDesktop && styles.headerDesktop]}>
           <Text style={styles.headerTitle}>İlan Ekle</Text>
         </View>
 
         <ScrollView
           style={styles.content}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: tabBottomPad }}
+          contentContainerStyle={[isDesktop && styles.desktopForm, { paddingBottom: tabBottomPad }]}
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.sectionTitle}>Resimler ({images.length}/10)</Text>
@@ -303,25 +295,27 @@ export default function AddListingScreen() {
                   style={styles.removeImageButton}
                   onPress={() => removeImage(index)}
                 >
-                  <Ionicons name="close-circle" size={24} color="#ff3b30" />
+                  <Ionicons name="close-circle" size={24} color={colors.brand} />
                 </TouchableOpacity>
               </View>
             ))}
             <TouchableOpacity style={styles.addImageButton} onPress={pickImage}>
-              <Ionicons name="image-outline" size={32} color="#666" />
-              <Text style={styles.addImageText}>Galeri</Text>
+              <Ionicons name="image-outline" size={32} color={colors.text} />
+              <Text style={styles.addImageText}>{isDesktop ? 'Fotoğraf ekle' : 'Galeri'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.addImageButton} onPress={takePhoto}>
-              <Ionicons name="camera-outline" size={32} color="#666" />
-              <Text style={styles.addImageText}>Fotoğraf</Text>
-            </TouchableOpacity>
+            {isDesktop ? null : (
+              <TouchableOpacity style={styles.addImageButton} onPress={takePhoto}>
+                <Ionicons name="camera-outline" size={32} color={colors.text} />
+                <Text style={styles.addImageText}>Fotoğraf</Text>
+              </TouchableOpacity>
+            )}
           </ScrollView>
 
           <Text style={styles.sectionTitle}>Başlık</Text>
           <TextInput
             style={styles.input}
-            placeholder="Orn: iPhone 13 Pro 256GB"
-            placeholderTextColor="#999"
+            placeholder="Örn: iPhone 13 Pro 256GB"
+            placeholderTextColor={colors.muted}
             value={title}
             onChangeText={setTitle}
           />
@@ -330,7 +324,7 @@ export default function AddListingScreen() {
           <TextInput
             style={[styles.input, styles.textArea]}
             placeholder="Ürün hakkında detaylı bilgi verin..."
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -342,7 +336,7 @@ export default function AddListingScreen() {
           <TextInput
             style={styles.input}
             placeholder="0"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={price}
             onChangeText={(t) => setPrice(normalizePriceInput(t))}
             keyboardType="numeric"
@@ -350,7 +344,7 @@ export default function AddListingScreen() {
 
           <Text style={styles.sectionTitle}>Kategori</Text>
           <View style={styles.optionsGrid}>
-            {CATEGORIES.map((cat) => (
+            {CATEGORIES.map(({ value: cat }) => (
               <TouchableOpacity
                 key={cat}
                 style={[styles.optionChip, category === cat && styles.optionChipActive]}
@@ -380,37 +374,41 @@ export default function AddListingScreen() {
 
           <Text style={styles.sectionTitle}>Konum *</Text>
           <View style={styles.locationSection}>
-            <TouchableOpacity
-              style={[
-                styles.locationButton,
-                loadingLocation && styles.buttonDisabled,
-                locationGpsAcquired && !loadingLocation && styles.locationButtonSuccess,
-              ]}
-              onPress={getCurrentLocation}
-              disabled={loadingLocation}
-            >
-              {loadingLocation ? (
-                <ActivityIndicator size="small" color="#ff3b30" />
-              ) : (
-                <>
-                  <Ionicons
-                    name={locationGpsAcquired ? 'checkmark-circle' : 'navigate'}
-                    size={20}
-                    color={locationGpsAcquired ? '#2e7d32' : '#ff3b30'}
-                  />
-                  <Text
-                    style={[
-                      styles.locationButtonText,
-                      locationGpsAcquired && styles.locationButtonTextSuccess,
-                    ]}
-                  >
-                    {locationGpsAcquired ? 'Konum alındı' : 'Mevcut Konumu Al'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-            
-            <Text style={styles.orText}>veya listeden il / ilçe seçin</Text>
+            {Platform.OS === 'web' ? null : (
+              <>
+                <TouchableOpacity
+                  style={[
+                    styles.locationButton,
+                    loadingLocation && styles.buttonDisabled,
+                    locationGpsAcquired && !loadingLocation && styles.locationButtonSuccess,
+                  ]}
+                  onPress={getCurrentLocation}
+                  disabled={loadingLocation}
+                >
+                  {loadingLocation ? (
+                    <ActivityIndicator size="small" color={colors.brand} />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name={locationGpsAcquired ? 'checkmark-circle' : 'navigate'}
+                        size={20}
+                        color={locationGpsAcquired ? colors.success : colors.brand}
+                      />
+                      <Text
+                        style={[
+                          styles.locationButtonText,
+                          locationGpsAcquired && styles.locationButtonTextSuccess,
+                        ]}
+                      >
+                        {locationGpsAcquired ? 'Konum alındı' : 'Mevcut Konumu Al'}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <Text style={styles.orText}>veya listeden il / ilçe seçin</Text>
+              </>
+            )}
 
             <ProvinceDistrictPicker
               city={city}
@@ -432,10 +430,10 @@ export default function AddListingScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.surface} />
             ) : (
               <>
-                <Ionicons name="checkmark-circle" size={24} color="#fff" />
+                <Ionicons name="checkmark-circle" size={24} color={colors.surface} />
                 <Text style={styles.submitButtonText}>İlanı Yayınla</Text>
               </>
             )}
@@ -450,18 +448,28 @@ export default function AddListingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
+  },
+  desktopForm: {
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
+    alignSelf: 'center',
+  },
+  headerDesktop: {
+    paddingHorizontal: 0,
+    paddingTop: 24,
+    borderBottomWidth: 0,
   },
   header: {
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   content: {
     flex: 1,
@@ -470,7 +478,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginTop: 16,
     marginBottom: 8,
   },
@@ -490,7 +498,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -8,
     right: -8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
   addImageButton: {
@@ -498,7 +506,7 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -506,16 +514,16 @@ const styles = StyleSheet.create({
   },
   addImageText: {
     fontSize: 12,
-    color: '#666',
+    color: colors.text,
     marginTop: 4,
   },
   input: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   textArea: {
     minHeight: 100,
@@ -528,26 +536,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     marginRight: 8,
     marginBottom: 8,
   },
   optionChipActive: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
   },
   optionText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
   },
   optionTextActive: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
   },
   submitButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 56,
     marginTop: 24,
@@ -556,7 +564,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   submitButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 18,
     fontWeight: '600',
     marginLeft: 8,
@@ -569,11 +577,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     height: 48,
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     marginBottom: 16,
   },
   locationButtonSuccess: {
@@ -581,17 +589,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#f1f8f4',
   },
   locationButtonText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 15,
     fontWeight: '600',
     marginLeft: 8,
   },
   locationButtonTextSuccess: {
-    color: '#2e7d32',
+    color: colors.success,
   },
   orText: {
     textAlign: 'center',
-    color: '#999',
+    color: colors.muted,
     fontSize: 14,
     marginTop: 4,
     marginBottom: 18,

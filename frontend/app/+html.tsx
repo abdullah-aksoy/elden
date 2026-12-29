@@ -4,9 +4,15 @@ import type { PropsWithChildren } from "react";
 
 export default function Root({ children }: PropsWithChildren) {
   return (
-    <html lang="en" style={{ height: "100%" }}>
+    <html lang="tr" style={{ height: "100%" }}>
       <head>
         <meta charSet="utf-8" />
+        <title>Elden | İkinci el alım satım</title>
+        <meta
+          name="description"
+          content="İkinci el alım satım platformu: komşunuzdan güvenle alın, satın."
+        />
+        <meta name="theme-color" content="#ffffff" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta
           name="viewport"
