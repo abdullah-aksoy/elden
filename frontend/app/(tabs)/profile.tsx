@@ -23,7 +23,12 @@ import { listingAPI, purchaseAPI } from '../../src/services/api';
 import { Listing, PendingPurchaseRequest, BuyerSaleNotification, BuyerPurchaseHistoryItem } from '../../src/types';
 import { requestBuyerSaleNotificationsRefresh } from '../../src/lib/buyerSaleNotificationEvents';
 import { ListingCard } from '../../src/components/ListingCard';
+import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop, useListingGrid } from '../../src/lib/responsive';
 import { editListingHref } from '../../src/lib/expoHref';
+
+/** Masaüstünde profil sütunu ve sağındaki içerikle arasındaki boşluk. */
+const SIDEBAR_WIDTH = 280;
+const SIDEBAR_GAP = 24;
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
@@ -41,6 +46,8 @@ export default function ProfileScreen() {
   const [buyerSaleNotifications, setBuyerSaleNotifications] = useState<BuyerSaleNotification[]>([]);
   const [buyerSaleActionId, setBuyerSaleActionId] = useState<string | null>(null);
   const router = useRouter();
+  const isDesktop = useIsDesktop();
+  const { columns, gap, cardWidth } = useListingGrid(isDesktop ? SIDEBAR_WIDTH + SIDEBAR_GAP + 34 : 0);
   const tabBottomPad = useTabContentBottomPadding();
 
   const fetchPendingPurchases = useCallback(async () => {
@@ -369,7 +376,7 @@ export default function ProfileScreen() {
       : favorites;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]} edges={['top', 'left', 'right']}>
       {profileUpdatedBanner ? (
         <View style={styles.updatedBanner}>
           <Ionicons name="checkmark-circle" size={20} color="#2e7d32" />
@@ -377,23 +384,26 @@ export default function ProfileScreen() {
         </View>
       ) : null}
 
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profil</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => router.push('/edit-profile')} style={styles.editButton}>
-            <Ionicons name="create-outline" size={22} color="#333" />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={24} color="#ff3b30" />
-          </TouchableOpacity>
+      {isDesktop ? null : (
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Profil</Text>
+          <View style={styles.headerActions}>
+            <TouchableOpacity onPress={() => router.push('/edit-profile')} style={styles.editButton}>
+              <Ionicons name="create-outline" size={22} color="#333" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleLogout}>
+              <Ionicons name="log-out-outline" size={24} color="#ff3b30" />
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
+      )}
 
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentContainerStyle={{ paddingBottom: tabBottomPad }}
+        contentContainerStyle={[isDesktop && styles.desktopPage, { paddingBottom: tabBottomPad }]}
       >
-        <View style={styles.profileSection}>
+        <View style={isDesktop && styles.desktopSide}>
+        <View style={[styles.profileSection, isDesktop && styles.profileSectionDesktop]}>
           <View style={styles.avatarContainer}>
             {user?.avatar ? (
               <Image source={{ uri: user.avatar }} style={styles.avatar} />
@@ -413,6 +423,21 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {isDesktop ? (
+          <View style={styles.desktopSideActions}>
+            <TouchableOpacity style={styles.desktopSideButton} onPress={() => router.push('/edit-profile')}>
+              <Ionicons name="create-outline" size={18} color="#333" />
+              <Text style={styles.desktopSideButtonText}>Profili düzenle</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.desktopSideButton} onPress={handleLogout}>
+              <Ionicons name="log-out-outline" size={18} color="#ff3b30" />
+              <Text style={[styles.desktopSideButtonText, { color: '#ff3b30' }]}>Çıkış yap</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        </View>
+
+        <View style={isDesktop && styles.desktopMain}>
         {buyerSaleNotifications.length > 0 ? (
           <View style={styles.notifySection}>
             <View style={styles.notifySectionHeader}>
@@ -550,7 +575,7 @@ export default function ProfileScreen() {
               activeOpacity={0.85}
             >
               <Text style={[styles.subFilterText, myListingsFilter === 'sold' && styles.subFilterTextActive]}>
-                Satildi ({soldCount})
+                Satıldı ({soldCount})
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -625,10 +650,11 @@ export default function ProfileScreen() {
         ) : (
           <FlatList
             data={listings}
-            renderItem={({ item, index }) => (
-              <View style={{ flex: 1, marginLeft: index % 2 === 0 ? 0 : 8, marginRight: index % 2 === 0 ? 8 : 0, marginBottom: 16 }}>
+            renderItem={({ item }) => (
+              <View style={{ width: cardWidth, marginBottom: 16 }}>
                 <ListingCard
                   listing={item}
+                  width={cardWidth}
                   onPress={() => router.push(`/listing/${item.id}`)}
                   onFavoritePress={
                     selectedTab === 'favorites'
@@ -669,12 +695,14 @@ export default function ProfileScreen() {
               </View>
             )}
             keyExtractor={(item) => item.id}
-            numColumns={2}
+            key={columns}
+            numColumns={columns}
+            columnWrapperStyle={{ gap }}
             contentContainerStyle={styles.listingsGrid}
             scrollEnabled={false}
           />
         )}
-
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -722,6 +750,52 @@ const styles = StyleSheet.create({
   },
   editButton: {
     marginRight: 8,
+  },
+  desktopPage: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SIDEBAR_GAP,
+    width: '100%',
+    maxWidth: PAGE_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_PADDING,
+    paddingTop: 24,
+    paddingBottom: 40,
+  },
+  desktopSide: {
+    width: SIDEBAR_WIDTH,
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    borderRadius: 16,
+    backgroundColor: '#fff',
+  },
+  desktopMain: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    borderRadius: 16,
+    backgroundColor: '#fff',
+    overflow: 'hidden',
+  },
+  desktopSideActions: {
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    padding: 8,
+  },
+  desktopSideButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+  },
+  desktopSideButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+  },
+  profileSectionDesktop: {
+    borderBottomWidth: 0,
   },
   profileSection: {
     alignItems: 'center',

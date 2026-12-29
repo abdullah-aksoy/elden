@@ -19,6 +19,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { listingAPI, storyAPI } from '../../src/services/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { Listing } from '../../src/types';
+import {
+  DESKTOP_LISTING_LIMIT,
+  PAGE_MAX_WIDTH,
+  PAGE_PADDING,
+  useIsDesktop,
+  useListingGrid,
+} from '../../src/lib/responsive';
 
 /** id: API filtre değeri; shortLabel: chip üzerinde gösterim */
 const CATEGORIES = [
@@ -38,10 +45,15 @@ export default function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const router = useRouter();
   const tabBottomPad = useTabContentBottomPadding();
+  const isDesktop = useIsDesktop();
+  const { columns, gap, cardWidth } = useListingGrid();
 
   const fetchListings = useCallback(async (category?: string) => {
     try {
-      const params = category && category !== 'all' ? { category } : {};
+      const params = {
+        ...(category && category !== 'all' ? { category } : {}),
+        ...(isDesktop ? { limit: DESKTOP_LISTING_LIMIT } : {}),
+      };
       const response = await listingAPI.getAll(params);
       setListings(response.data);
       const s = await storyAPI.getAll();
@@ -52,7 +64,7 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isDesktop]);
 
   useEffect(() => {
     void fetchListings(selectedCategory);
@@ -63,7 +75,10 @@ export default function HomeScreen() {
       let active = true;
       (async () => {
         try {
-          const params = selectedCategory && selectedCategory !== 'all' ? { category: selectedCategory } : {};
+          const params = {
+            ...(selectedCategory !== 'all' ? { category: selectedCategory } : {}),
+            ...(isDesktop ? { limit: DESKTOP_LISTING_LIMIT } : {}),
+          };
           const response = await listingAPI.getAll(params);
           if (active) setListings(response.data);
           const s = await storyAPI.getAll();
@@ -75,7 +90,7 @@ export default function HomeScreen() {
       return () => {
         active = false;
       };
-    }, [selectedCategory])
+    }, [selectedCategory, isDesktop])
   );
 
   const onRefresh = useCallback(() => {
@@ -107,14 +122,13 @@ export default function HomeScreen() {
     }
   };
 
-  const renderListing = ({ item, index }: { item: Listing; index: number }) => (
-    <View style={{ marginLeft: index % 2 === 0 ? 0 : 16 }}>
-      <ListingCard
-        listing={item}
-        onPress={() => router.push(`/listing/${item.id}`)}
-        onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
-      />
-    </View>
+  const renderListing = ({ item }: { item: Listing }) => (
+    <ListingCard
+      listing={item}
+      width={cardWidth}
+      onPress={() => router.push(`/listing/${item.id}`)}
+      onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
+    />
   );
 
   if (loading) {
@@ -125,89 +139,116 @@ export default function HomeScreen() {
     );
   }
 
+  const storiesRow = (
+    <View style={styles.storiesWrap}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storiesRow}>
+        {stories.map((s) => (
+          <TouchableOpacity
+            key={s.id}
+            style={styles.storyBubble}
+            onPress={() => router.push((`/stories/${s.id}` as unknown) as any)}
+            activeOpacity={0.85}
+          >
+            <View style={styles.storyThumb}>
+              {s.thumbUrl ? <Image source={{ uri: s.thumbUrl }} style={styles.storyImg} /> : null}
+            </View>
+            <Text style={styles.storyLabel} numberOfLines={1}>
+              {s.listingTitle || 'Story'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
+  const categoryRow = (
+    <View style={styles.categoryWrapper}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryList}
+        style={styles.categoryContainer}
+      >
+        {CATEGORIES.map((item) => (
+          <TouchableOpacity
+            key={item.id}
+            style={[
+              styles.categoryItem,
+              selectedCategory === item.id && styles.categoryItemActive,
+            ]}
+            onPress={() => setSelectedCategory(item.id)}
+          >
+            <Ionicons
+              name={item.icon}
+              size={18}
+              color={selectedCategory === item.id ? '#fff' : '#666'}
+            />
+            <Text
+              style={[
+                styles.categoryText,
+                selectedCategory === item.id && styles.categoryTextActive,
+              ]}
+              numberOfLines={2}
+            >
+              {item.shortLabel}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.headerTitle}>Elden</Text>
-          <Text style={styles.headerTagline}>İkinci el alım satım, komşudan güvenle</Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => router.push('/(tabs)/search')}
-          style={styles.searchIconBtn}
-          hitSlop={8}
-        >
-          <Ionicons name="search" size={24} color="#333" />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.welcomeBanner}>
-        <Ionicons name="sparkles" size={18} color="#ff3b30" />
-        <Text style={styles.welcomeBannerText}>Bugün ne arıyorsunuz? Kategorilere göz atın veya arayın.</Text>
-      </View>
-
-      <View style={styles.storiesWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storiesRow}>
-          {stories.map((s) => (
+      {isDesktop ? null : (
+        <>
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.headerTitle}>Elden</Text>
+              <Text style={styles.headerTagline}>İkinci el alım satım, komşudan güvenle</Text>
+            </View>
             <TouchableOpacity
-              key={s.id}
-              style={styles.storyBubble}
-              onPress={() => router.push((`/stories/${s.id}` as unknown) as any)}
-              activeOpacity={0.85}
+              onPress={() => router.push('/(tabs)/search')}
+              style={styles.searchIconBtn}
+              hitSlop={8}
             >
-              <View style={styles.storyThumb}>
-                {s.thumbUrl ? <Image source={{ uri: s.thumbUrl }} style={styles.storyImg} /> : null}
-              </View>
-              <Text style={styles.storyLabel} numberOfLines={1}>
-                {s.listingTitle || 'Story'}
-              </Text>
+              <Ionicons name="search" size={24} color="#333" />
             </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+          </View>
 
-      <View style={styles.categoryWrapper}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryList}
-          style={styles.categoryContainer}
-        >
-          {CATEGORIES.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              style={[
-                styles.categoryItem,
-                selectedCategory === item.id && styles.categoryItemActive,
-              ]}
-              onPress={() => setSelectedCategory(item.id)}
-            >
-              <Ionicons
-                name={item.icon}
-                size={18}
-                color={selectedCategory === item.id ? '#fff' : '#666'}
-              />
-              <Text
-                style={[
-                  styles.categoryText,
-                  selectedCategory === item.id && styles.categoryTextActive,
-                ]}
-                numberOfLines={2}
-              >
-                {item.shortLabel}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+          <View style={styles.welcomeBanner}>
+            <Ionicons name="sparkles" size={18} color="#ff3b30" />
+            <Text style={styles.welcomeBannerText}>Bugün ne arıyorsunuz? Kategorilere göz atın veya arayın.</Text>
+          </View>
+
+          {storiesRow}
+          {categoryRow}
+        </>
+      )}
 
       <FlatList
         data={listings}
         renderItem={renderListing}
         keyExtractor={(item) => item.id}
-        numColumns={2}
-        contentContainerStyle={[styles.listContent, { paddingBottom: tabBottomPad }]}
-        columnWrapperStyle={styles.row}
+        key={columns}
+        numColumns={columns}
+        contentContainerStyle={[
+          styles.listContent,
+          isDesktop && styles.listContentDesktop,
+          { paddingBottom: tabBottomPad },
+        ]}
+        columnWrapperStyle={{ gap }}
+        ListHeaderComponent={
+          isDesktop ? (
+            <View style={styles.desktopTop}>
+              {stories.length > 0 ? storiesRow : null}
+              {categoryRow}
+              <Text style={styles.desktopHeading}>
+                {selectedCategory === 'all' ? 'Yeni ilanlar' : selectedCategory}
+              </Text>
+            </View>
+          ) : null
+        }
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#ff3b30" />
         }
@@ -387,8 +428,23 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
   },
-  row: {
-    justifyContent: 'space-between',
+  listContentDesktop: {
+    width: '100%',
+    maxWidth: PAGE_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_PADDING,
+  },
+  /** Satırların kendi yan boşluğu olduğu için kart hizasına geri çekilir. */
+  desktopTop: {
+    marginHorizontal: -16,
+  },
+  desktopHeading: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 16,
   },
   emptyContainer: {
     alignItems: 'center',

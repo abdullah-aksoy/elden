@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../src/contexts/AuthContext';
 import { userAPI } from '../src/services/api';
+import { FORM_MAX_WIDTH, useIsDesktop } from '../src/lib/responsive';
 import { ProvinceDistrictPicker } from '../src/components/ProvinceDistrictPicker';
 import { markProfileJustSaved } from '../src/lib/profileSaveFeedback';
 
@@ -30,6 +31,7 @@ export default function EditProfileScreen() {
   const [district, setDistrict] = useState(user?.location?.district || '');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const isDesktop = useIsDesktop();
   const insets = useSafeAreaInsets();
 
   const pickImage = async () => {
@@ -85,7 +87,7 @@ export default function EditProfileScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
       >
-        <View style={styles.header}>
+        <View style={[styles.header, isDesktop && styles.desktopForm, isDesktop && styles.headerDesktop]}>
           <TouchableOpacity onPress={() => router.back()}>
             <Ionicons name="arrow-back" size={24} color="#333" />
           </TouchableOpacity>
@@ -97,7 +99,7 @@ export default function EditProfileScreen() {
           style={styles.content}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+          contentContainerStyle={[isDesktop && styles.desktopForm, { paddingBottom: insets.bottom + 32 }]}
         >
           <TouchableOpacity style={styles.avatarSection} onPress={pickImage}>
             {avatar ? (
@@ -107,7 +109,7 @@ export default function EditProfileScreen() {
                 <Ionicons name="person" size={40} color="#fff" />
               </View>
             )}
-            <View style={styles.cameraButton}>
+            <View style={[styles.cameraButton, isDesktop && styles.cameraButtonDesktop]}>
               <Ionicons name="camera" size={20} color="#fff" />
             </View>
           </TouchableOpacity>
@@ -166,6 +168,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
   },
+  desktopForm: {
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
+    alignSelf: 'center',
+  },
+  headerDesktop: {
+    paddingHorizontal: 0,
+    paddingTop: 24,
+    borderBottomWidth: 0,
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -211,6 +223,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 3,
     borderColor: '#fff',
+  },
+  cameraButtonDesktop: {
+    right: '50%',
+    marginRight: -50,
   },
   label: {
     fontSize: 14,

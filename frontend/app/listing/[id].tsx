@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
   Share,
   Platform,
   BackHandler,
@@ -29,12 +29,12 @@ import { listingAPI, reportAPI, ratingAPI, purchaseAPI, paytrAPI, questionAPI } 
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Listing, MessagePartner, MyPurchaseState } from '../../src/types';
 import { requestBuyerSaleNotificationsRefresh } from '../../src/lib/buyerSaleNotificationEvents';
+import { DesktopGallery, DesktopImageViewer } from '../../src/components/DesktopGallery';
+import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop } from '../../src/lib/responsive';
 import { PaymentFrame } from '../../src/components/PaymentFrame';
 import { wsClient } from '../../src/services/ws';
 import { isAxiosError } from 'axios';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
-
-const { width } = Dimensions.get('window');
 
 function fastApiErrorMessage(err: unknown, fallback: string): string {
   if (!isAxiosError(err)) return fallback;
@@ -63,6 +63,8 @@ export default function ListingDetailScreen() {
   const { user } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isDesktop = useIsDesktop();
   const [myPurchase, setMyPurchase] = useState<MyPurchaseState | null>(null);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [soldPartnersModalVisible, setSoldPartnersModalVisible] = useState(false);
@@ -315,6 +317,13 @@ export default function ListingDetailScreen() {
       subHide.remove();
     };
   }, [askModalVisible, answerModalVisible]);
+
+  // Tarayıcı sekmesinde ilanın adı görünsün.
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === 'web' && listing?.title) document.title = `${listing.title} | Elden`;
+    }, [listing?.title])
+  );
 
   const fetchMyPurchase = useCallback(async () => {
     if (!id || !user?.id || !listing || listing.sellerId === user.id) {
@@ -609,429 +618,515 @@ export default function ListingDetailScreen() {
           ? listing.status
           : null;
 
+  const gallery = (
+    <View style={styles.imagesContainer}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={(e) => {
+          const index = Math.round(e.nativeEvent.contentOffset.x / width);
+          setActiveImageIndex(index);
+        }}
+        scrollEventThrottle={16}
+      >
+        {(listing.images ?? []).map((image, index) => (
+          <Pressable
+            key={index}
+            onPress={() => {
+              setImageViewerIndex(index);
+              setImageViewerVisible(true);
+            }}
+          >
+            <Image source={{ uri: image }} style={[styles.image, { width, height: width }]} />
+          </Pressable>
+        ))}
+      </ScrollView>
+      {(listing.images ?? []).length > 1 && (
+        <View style={styles.imagePagination}>
+          {(listing.images ?? []).map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.paginationDot,
+                index === activeImageIndex && styles.paginationDotActive,
+              ]}
+            />
+          ))}
+        </View>
+      )}
+      {listing.sellerId !== user?.id ? (
+        <TouchableOpacity
+          style={[styles.favoriteButton, { top: insets.top + 52 }]}
+          onPress={handleFavorite}
+        >
+          <Ionicons
+            name={listing.isFavorited ? 'heart' : 'heart-outline'}
+            size={28}
+            color={listing.isFavorited ? '#ff3b30' : '#333'}
+          />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+
+  const info = (
+    <View style={styles.infoSection}>
+      {listingStatusLabel ? (
+        <View style={styles.statusPill}>
+          <Text style={styles.statusPillText}>{listingStatusLabel}</Text>
+        </View>
+      ) : null}
+      <Text style={styles.price}>
+        {Number(listing.price ?? 0).toLocaleString('tr-TR')} ₺
+      </Text>
+      <Text style={styles.title}>{listing.title}</Text>
+      {!isOwner && user && myPurchase?.status === 'pending' ? (
+        <Text style={styles.purchaseHint}>Satın alma talebiniz satıcı onayını bekliyor.</Text>
+      ) : null}
+      {!isOwner && user && myPurchase?.status === 'confirmed' ? (
+        <Text style={styles.purchaseHintPositive}>Satın alma satıcı tarafından onaylandı.</Text>
+      ) : null}
+      {!isOwner && user && myPurchase?.status === 'declined' ? (
+        <Text style={styles.purchaseHintWarn}>Satıcı bu talebi reddetti.</Text>
+      ) : null}
+      {!isOwner && user && myPurchase?.status === 'pending_buyer_confirmation' ? (
+        <Text style={styles.purchaseHintSellerPick}>
+          Satıcı bu ürünü size sattığını bildirdi. Onaylarsanız satış tamamlanır ve ilan satıldı olur.
+        </Text>
+      ) : null}
+      {!isOwner && user && myPurchase?.canRate ? (
+        <Text style={styles.purchaseHintPositive}>
+          Satış tamamlandı. Aşağıdan satıcıyı değerlendirebilirsiniz.
+        </Text>
+      ) : null}
+
+      <View style={styles.metaRow}>
+        <View style={styles.metaItem}>
+          <Ionicons name="pricetag-outline" size={16} color="#666" />
+          <Text style={styles.metaText}>{listing.category}</Text>
+        </View>
+        <View style={styles.metaItem}>
+          <Ionicons name="checkmark-circle-outline" size={16} color="#666" />
+          <Text style={styles.metaText}>
+            {listing.condition
+              ? listing.condition.charAt(0).toUpperCase() + listing.condition.slice(1)
+              : '—'}
+          </Text>
+        </View>
+        <View style={styles.metaItem}>
+          <Ionicons name="eye-outline" size={16} color="#666" />
+          <Text style={styles.metaText}>{listing.views} görüntüleme</Text>
+        </View>
+      </View>
+
+      {listing.location?.city && (
+        <View style={styles.locationRow}>
+          <Ionicons name="location" size={20} color="#ff3b30" />
+          <Text style={styles.locationText}>
+            {listing.location.city}
+            {listing.location.district && `, ${listing.location.district}`}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+
+  const description = (
+    <View style={styles.descriptionSection}>
+      <Text style={styles.sectionTitle}>Açıklama</Text>
+      <Text style={styles.description}>{listing.description}</Text>
+    </View>
+  );
+
+  const questions = isActive ? (
+    <>
+      {isDesktop ? null : <View style={styles.divider} />}
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Soru - Cevap</Text>
+          {!isOwner ? (
+            <TouchableOpacity style={styles.sectionBtn} onPress={() => setAskModalVisible(true)} activeOpacity={0.85}>
+              <Text style={styles.sectionBtnText} allowFontScaling={false}>
+                Sor
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        {isOwner ? (
+          <Text style={[styles.muted, { marginBottom: 8 }]}>Kendi ilanınıza soru soramazsınız.</Text>
+        ) : null}
+        {qaLoading ? <ActivityIndicator color="#ff3b30" /> : null}
+        {qaItems.length === 0 && !qaLoading ? <Text style={styles.muted}>Henüz soru yok.</Text> : null}
+        {qaItems.map((q) => {
+          const isMineToAnswer = listing.sellerId === user?.id;
+          return (
+            <View key={q.id} style={styles.qaCard}>
+              <View style={styles.qaRow}>
+                {q.askerAvatar ? (
+                  <Image source={{ uri: q.askerAvatar }} style={styles.qaAvatar} />
+                ) : (
+                  <View style={styles.qaAvatarPlaceholder} />
+                )}
+                <View style={styles.qaBubbleQ}>
+                  <Text style={styles.qaName}>{String(q.askerName || 'Kullanıcı')}</Text>
+                  <Text style={styles.qaText}>{String(q.text || '')}</Text>
+                </View>
+              </View>
+              {q.answerText ? (
+                <View style={styles.qaRowRight}>
+                  <View style={styles.qaBubbleA}>
+                    <Text style={styles.qaName}>{String(listing.sellerName || 'Satıcı')}</Text>
+                    <Text style={styles.qaText}>{String(q.answerText)}</Text>
+                  </View>
+                </View>
+              ) : (
+                <Text style={[styles.muted, { marginTop: 8 }]}>Henüz cevap yok.</Text>
+              )}
+              {isMineToAnswer && !q.answerText ? (
+                <View style={styles.qaActionsRow}>
+                  <TouchableOpacity
+                    style={styles.sectionBtn}
+                    onPress={() => {
+                      setAnswerQuestionId(q.id);
+                      setAnswerText('');
+                      setAnswerModalVisible(true);
+                    }}
+                  >
+                    <Text style={styles.sectionBtnText} allowFontScaling={false}>
+                      Cevapla
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.sectionBtn, styles.dangerBtn]}
+                    onPress={() => confirmDeleteQuestion(q.id)}
+                  >
+                    <Text style={[styles.sectionBtnText, styles.dangerBtnText]} allowFontScaling={false}>
+                      Sil
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : isMineToAnswer ? (
+                <TouchableOpacity
+                  style={[styles.sectionBtn, styles.dangerBtn, styles.qaDeleteOnlyBtn]}
+                  onPress={() => confirmDeleteQuestion(q.id)}
+                >
+                  <Text style={[styles.sectionBtnText, styles.dangerBtnText]} allowFontScaling={false}>
+                    Sil
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+
+      {isDesktop ? null : <View style={styles.divider} />}
+    </>
+  ) : null;
+
+  const seller = (
+    <TouchableOpacity
+      style={styles.sellerSection}
+      onPress={() => router.push(`/user/${listing.sellerId}`)}
+    >
+      <View style={styles.sellerInfo}>
+        {listing.sellerAvatar ? (
+          <Image source={{ uri: listing.sellerAvatar }} style={styles.sellerAvatar} />
+        ) : (
+          <View style={[styles.sellerAvatar, styles.avatarPlaceholder]}>
+            <Ionicons name="person" size={24} color="#fff" />
+          </View>
+        )}
+        <View style={styles.sellerDetails}>
+          <Text style={styles.sellerName}>{listing.sellerName}</Text>
+          <View style={styles.ratingRow}>
+            <Ionicons name="star" size={14} color="#ffc107" />
+            <Text style={styles.ratingText}>
+              {(listing.sellerRating?.average ?? 0).toFixed(1)} ({listing.sellerRating?.count ?? 0})
+            </Text>
+          </View>
+        </View>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color="#999" />
+    </TouchableOpacity>
+  );
+
+  const actions = isOwner ? (
+    <View style={isDesktop ? styles.footerDesktop : [styles.footer, { paddingBottom: 16 + insets.bottom }]}>
+      {isActive ? (
+        <TouchableOpacity
+          style={[styles.outlineButton, partnersLoading && styles.buttonDisabled]}
+          onPress={handleMarkSold}
+          disabled={partnersLoading}
+        >
+          {partnersLoading ? (
+            <ActivityIndicator color="#ff3b30" />
+          ) : (
+            <>
+              <Ionicons name="checkmark-done-outline" size={20} color="#ff3b30" />
+              <Text style={styles.outlineButtonText}>Satıldı olarak işaretle</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      ) : null}
+      {isActive ? (
+        <TouchableOpacity
+          style={[styles.contactButton, isActive && styles.contactButtonTightTop]}
+          onPress={() => router.push(editListingHref(listing.id))}
+        >
+          <Ionicons name="create-outline" size={20} color="#fff" />
+          <Text style={styles.contactButtonText}>İlanı düzenle</Text>
+        </TouchableOpacity>
+      ) : (
+        <View style={[styles.footerDisabled, { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
+          <Ionicons name="lock-closed-outline" size={20} color="#999" />
+          <Text style={[styles.footerDisabledText, { marginLeft: 6 }]}>Düzenleme kapalı</Text>
+        </View>
+      )}
+      {isActive ? (
+        <TouchableOpacity
+          style={[styles.outlineButton, boostBusy && styles.buttonDisabled]}
+          onPress={() => {
+            boostMerchantOidRef.current = null;
+            boostPayHandledRef.current = false;
+            setBoostUrl(null);
+            setBoostModalVisible(true);
+          }}
+          disabled={boostBusy}
+        >
+          <Ionicons name="rocket-outline" size={20} color="#ff3b30" />
+          <Text style={styles.outlineButtonText}>Öne çıkar</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  ) : (
+    <View style={isDesktop ? styles.footerDesktop : [styles.footer, { paddingBottom: 16 + insets.bottom }]}>
+      {user && (isActive || myPurchase) ? (
+        <>
+          {myPurchase?.canRate ||
+          myPurchase?.status === 'pending_buyer_confirmation' ||
+          myPurchase?.status === 'pending' ||
+          myPurchase?.status === 'confirmed' ? (
+            <View style={styles.footerRow}>
+              <TouchableOpacity style={[styles.footerHalf, styles.contactButton]} onPress={handleContact}>
+                <Ionicons name="chatbubble" size={20} color="#fff" />
+                <Text style={styles.contactButtonText}>Mesaj</Text>
+              </TouchableOpacity>
+              {myPurchase?.canRate ? (
+                <TouchableOpacity
+                  style={[styles.footerHalf, styles.secondaryCta]}
+                  onPress={() => setRateModalVisible(true)}
+                >
+                  <Ionicons name="star-outline" size={20} color="#ff3b30" />
+                  <Text style={styles.secondaryCtaText}>Değerlendir</Text>
+                </TouchableOpacity>
+              ) : myPurchase?.status === 'pending_buyer_confirmation' ? (
+                <TouchableOpacity
+                  style={[styles.footerHalf, styles.secondaryCta]}
+                  onPress={() => void handleBuyerConfirmSold()}
+                  disabled={purchaseBusy}
+                >
+                  {purchaseBusy ? (
+                    <ActivityIndicator color="#ff3b30" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-circle-outline" size={20} color="#ff3b30" />
+                      <Text style={styles.secondaryCtaText}>Satışı onayla</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              ) : myPurchase?.status === 'pending' ? (
+                <View style={[styles.footerHalf, styles.footerDisabled]}>
+                  <Ionicons name="time-outline" size={20} color="#999" />
+                  <Text style={styles.footerDisabledText}>Onay bekliyor</Text>
+                </View>
+              ) : myPurchase?.status === 'confirmed' ? (
+                <View style={[styles.footerHalf, styles.footerDisabled]}>
+                  <Ionicons name="checkmark-circle-outline" size={20} color="#2e7d32" />
+                  <Text style={[styles.footerDisabledText, { color: '#2e7d32' }]}>Tamamlandı</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
+              <Ionicons name="chatbubble" size={20} color="#fff" />
+              <Text style={styles.contactButtonText}>Mesaj</Text>
+            </TouchableOpacity>
+          )}
+          {myPurchase?.status === 'pending_buyer_confirmation' ? (
+            <TouchableOpacity
+              style={styles.rejectSoldLink}
+              onPress={() => void handleBuyerRejectSold()}
+              disabled={purchaseBusy}
+            >
+              <Text style={styles.rejectSoldLinkText}>Satış bildirimini reddet</Text>
+            </TouchableOpacity>
+          ) : null}
+        </>
+      ) : (
+        <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
+          <Ionicons name="chatbubble" size={20} color="#fff" />
+          <Text style={styles.contactButtonText}>Mesaj Gönder</Text>
+        </TouchableOpacity>
+      )}
+      {!user && isActive ? (
+        <Text style={styles.footerNote}>Satıcıya yazmak için giriş yapın</Text>
+      ) : null}
+    </View>
+  );
+
+  const desktopContent = (
+    <ScrollView style={styles.content} contentContainerStyle={styles.desktopPage}>
+      <View style={styles.desktopToolbar}>
+        <TouchableOpacity style={styles.desktopToolButton} onPress={goBack}>
+          <Ionicons name="arrow-back" size={18} color="#333" />
+          <Text style={styles.desktopToolText}>Geri</Text>
+        </TouchableOpacity>
+        <View style={{ flex: 1 }} />
+        <TouchableOpacity style={styles.desktopToolButton} onPress={handleShare}>
+          <Ionicons name="share-outline" size={18} color="#333" />
+          <Text style={styles.desktopToolText}>Paylaş</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.desktopToolButton} onPress={handleReport}>
+          <Ionicons name="flag-outline" size={18} color="#333" />
+          <Text style={styles.desktopToolText}>Şikayet et</Text>
+        </TouchableOpacity>
+      </View>
+      <View style={styles.desktopColumns}>
+        <View style={styles.desktopMain}>
+          <DesktopGallery
+            images={listing.images ?? []}
+            index={activeImageIndex}
+            onIndexChange={setActiveImageIndex}
+            onOpen={() => setImageViewerVisible(true)}
+          >
+            {isOwner ? null : (
+              <TouchableOpacity
+                style={[styles.favoriteButton, { top: 16 }]}
+                onPress={handleFavorite}
+                accessibilityLabel={listing.isFavorited ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+              >
+                <Ionicons
+                  name={listing.isFavorited ? 'heart' : 'heart-outline'}
+                  size={26}
+                  color={listing.isFavorited ? '#ff3b30' : '#333'}
+                />
+              </TouchableOpacity>
+            )}
+          </DesktopGallery>
+          <View style={styles.desktopCard}>{description}</View>
+          {isActive ? <View style={styles.desktopCard}>{questions}</View> : null}
+        </View>
+        <View style={styles.desktopSide}>
+          <View style={styles.desktopCard}>
+            {info}
+            {actions}
+          </View>
+          <View style={styles.desktopCard}>{seller}</View>
+        </View>
+      </View>
+    </ScrollView>
+  );
+
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]} edges={['top', 'left', 'right']}>
       {publishedBanner ? (
         <View style={styles.publishedBanner}>
           <Ionicons name="checkmark-circle" size={22} color="#2e7d32" />
           <Text style={styles.publishedBannerText}>İlanınız yayınlandı.</Text>
         </View>
       ) : null}
-      <View
-        style={[
-          styles.header,
-          { top: insets.top + (publishedBanner ? 50 : 8) },
-        ]}
-      >
-        <TouchableOpacity style={styles.backButton} onPress={goBack}>
-          <Ionicons name="arrow-back" size={24} color="#333" />
-        </TouchableOpacity>
-        <View style={styles.headerActions}>
-          <TouchableOpacity style={styles.headerButton} onPress={handleShare}>
-            <Ionicons name="share-outline" size={24} color="#333" />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.headerButton} onPress={handleReport}>
-            <Ionicons name="flag-outline" size={24} color="#333" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.imagesContainer}>
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onScroll={(e) => {
-              const index = Math.round(e.nativeEvent.contentOffset.x / width);
-              setActiveImageIndex(index);
-            }}
-            scrollEventThrottle={16}
-          >
-            {(listing.images ?? []).map((image, index) => (
-              <Pressable
-                key={index}
-                onPress={() => {
-                  setImageViewerIndex(index);
-                  setImageViewerVisible(true);
-                }}
-              >
-                <Image source={{ uri: image }} style={styles.image} />
-              </Pressable>
-            ))}
-          </ScrollView>
-          {(listing.images ?? []).length > 1 && (
-            <View style={styles.imagePagination}>
-              {(listing.images ?? []).map((_, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.paginationDot,
-                    index === activeImageIndex && styles.paginationDotActive,
-                  ]}
-                />
-              ))}
-            </View>
-          )}
-          {listing.sellerId !== user?.id ? (
-            <TouchableOpacity
-              style={[styles.favoriteButton, { top: insets.top + 52 }]}
-              onPress={handleFavorite}
-            >
-              <Ionicons
-                name={listing.isFavorited ? 'heart' : 'heart-outline'}
-                size={28}
-                color={listing.isFavorited ? '#ff3b30' : '#333'}
-              />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <View style={styles.infoSection}>
-          {listingStatusLabel ? (
-            <View style={styles.statusPill}>
-              <Text style={styles.statusPillText}>{listingStatusLabel}</Text>
-            </View>
-          ) : null}
-          <Text style={styles.price}>
-            {Number(listing.price ?? 0).toLocaleString('tr-TR')} ₺
-          </Text>
-          <Text style={styles.title}>{listing.title}</Text>
-          {!isOwner && user && myPurchase?.status === 'pending' ? (
-            <Text style={styles.purchaseHint}>Satın alma talebiniz satıcı onayını bekliyor.</Text>
-          ) : null}
-          {!isOwner && user && myPurchase?.status === 'confirmed' ? (
-            <Text style={styles.purchaseHintPositive}>Satın alma satıcı tarafından onaylandı.</Text>
-          ) : null}
-          {!isOwner && user && myPurchase?.status === 'declined' ? (
-            <Text style={styles.purchaseHintWarn}>Satıcı bu talebi reddetti.</Text>
-          ) : null}
-          {!isOwner && user && myPurchase?.status === 'pending_buyer_confirmation' ? (
-            <Text style={styles.purchaseHintSellerPick}>
-              Satıcı bu ürünü size sattığını bildirdi. Onaylarsanız satış tamamlanır ve ilan satıldı olur.
-            </Text>
-          ) : null}
-          {!isOwner && user && myPurchase?.canRate ? (
-            <Text style={styles.purchaseHintPositive}>
-              Satış tamamlandı. Aşağıdan satıcıyı değerlendirebilirsiniz.
-            </Text>
-          ) : null}
-
-          <View style={styles.metaRow}>
-            <View style={styles.metaItem}>
-              <Ionicons name="pricetag-outline" size={16} color="#666" />
-              <Text style={styles.metaText}>{listing.category}</Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Ionicons name="checkmark-circle-outline" size={16} color="#666" />
-              <Text style={styles.metaText}>
-                {listing.condition
-                  ? listing.condition.charAt(0).toUpperCase() + listing.condition.slice(1)
-                  : '—'}
-              </Text>
-            </View>
-            <View style={styles.metaItem}>
-              <Ionicons name="eye-outline" size={16} color="#666" />
-              <Text style={styles.metaText}>{listing.views} görüntüleme</Text>
-            </View>
-          </View>
-
-          {listing.location?.city && (
-            <View style={styles.locationRow}>
-              <Ionicons name="location" size={20} color="#ff3b30" />
-              <Text style={styles.locationText}>
-                {listing.location.city}
-                {listing.location.district && `, ${listing.location.district}`}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.descriptionSection}>
-          <Text style={styles.sectionTitle}>Açıklama</Text>
-          <Text style={styles.description}>{listing.description}</Text>
-        </View>
-
-        {isActive ? (
-          <>
-            <View style={styles.divider} />
-
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Soru - Cevap</Text>
-                {!isOwner ? (
-                  <TouchableOpacity style={styles.sectionBtn} onPress={() => setAskModalVisible(true)} activeOpacity={0.85}>
-                    <Text style={styles.sectionBtnText} allowFontScaling={false}>
-                      Sor
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-              {isOwner ? (
-                <Text style={[styles.muted, { marginBottom: 8 }]}>Kendi ilanınıza soru soramazsiniz.</Text>
-              ) : null}
-              {qaLoading ? <ActivityIndicator color="#ff3b30" /> : null}
-              {qaItems.length === 0 && !qaLoading ? <Text style={styles.muted}>Henüz soru yok.</Text> : null}
-              {qaItems.map((q) => {
-                const isMineToAnswer = listing.sellerId === user?.id;
-                return (
-                  <View key={q.id} style={styles.qaCard}>
-                    <View style={styles.qaRow}>
-                      {q.askerAvatar ? (
-                        <Image source={{ uri: q.askerAvatar }} style={styles.qaAvatar} />
-                      ) : (
-                        <View style={styles.qaAvatarPlaceholder} />
-                      )}
-                      <View style={styles.qaBubbleQ}>
-                        <Text style={styles.qaName}>{String(q.askerName || 'Kullanici')}</Text>
-                        <Text style={styles.qaText}>{String(q.text || '')}</Text>
-                      </View>
-                    </View>
-                    {q.answerText ? (
-                      <View style={styles.qaRowRight}>
-                        <View style={styles.qaBubbleA}>
-                          <Text style={styles.qaName}>{String(listing.sellerName || 'Satıcı')}</Text>
-                          <Text style={styles.qaText}>{String(q.answerText)}</Text>
-                        </View>
-                      </View>
-                    ) : (
-                      <Text style={[styles.muted, { marginTop: 8 }]}>Henüz cevap yok.</Text>
-                    )}
-                    {isMineToAnswer && !q.answerText ? (
-                      <View style={styles.qaActionsRow}>
-                        <TouchableOpacity
-                          style={styles.sectionBtn}
-                          onPress={() => {
-                            setAnswerQuestionId(q.id);
-                            setAnswerText('');
-                            setAnswerModalVisible(true);
-                          }}
-                        >
-                          <Text style={styles.sectionBtnText} allowFontScaling={false}>
-                            Cevapla
-                          </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.sectionBtn, styles.dangerBtn]}
-                          onPress={() => confirmDeleteQuestion(q.id)}
-                        >
-                          <Text style={[styles.sectionBtnText, styles.dangerBtnText]} allowFontScaling={false}>
-                            Sil
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : isMineToAnswer ? (
-                      <TouchableOpacity
-                        style={[styles.sectionBtn, styles.dangerBtn, styles.qaDeleteOnlyBtn]}
-                        onPress={() => confirmDeleteQuestion(q.id)}
-                      >
-                        <Text style={[styles.sectionBtnText, styles.dangerBtnText]} allowFontScaling={false}>
-                          Sil
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-
-            <View style={styles.divider} />
-          </>
-        ) : null}
-
-        <TouchableOpacity
-          style={styles.sellerSection}
-          onPress={() => router.push(`/user/${listing.sellerId}`)}
-        >
-          <View style={styles.sellerInfo}>
-            {listing.sellerAvatar ? (
-              <Image source={{ uri: listing.sellerAvatar }} style={styles.sellerAvatar} />
-            ) : (
-              <View style={[styles.sellerAvatar, styles.avatarPlaceholder]}>
-                <Ionicons name="person" size={24} color="#fff" />
-              </View>
-            )}
-            <View style={styles.sellerDetails}>
-              <Text style={styles.sellerName}>{listing.sellerName}</Text>
-              <View style={styles.ratingRow}>
-                <Ionicons name="star" size={14} color="#ffc107" />
-                <Text style={styles.ratingText}>
-                  {(listing.sellerRating?.average ?? 0).toFixed(1)} ({listing.sellerRating?.count ?? 0})
-                </Text>
-              </View>
-            </View>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#999" />
-        </TouchableOpacity>
-
-        <View style={{ height: 8 }} />
-      </ScrollView>
-
-      <Modal
-        visible={imageViewerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setImageViewerVisible(false)}
-      >
-        <View style={styles.imageViewerBackdrop}>
-          <View style={[styles.header, { top: insets.top + 8 }]}>
-            <TouchableOpacity style={styles.backButton} onPress={() => setImageViewerVisible(false)}>
-              <Ionicons name="close" size={26} color="#fff" />
-            </TouchableOpacity>
-            <View style={styles.headerActions} />
-          </View>
-          <FlatList
-            data={listing.images ?? []}
-            keyExtractor={(uri, idx) => `${idx}:${uri}`}
-            horizontal
-            pagingEnabled
-            initialScrollIndex={Math.max(0, Math.min(imageViewerIndex, (listing.images ?? []).length - 1))}
-            getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
-            showsHorizontalScrollIndicator={false}
-            renderItem={({ item }) => (
-              <View style={{ width, justifyContent: 'center', alignItems: 'center' }}>
-                <Image source={{ uri: String(item) }} style={styles.imageViewerImage} resizeMode="contain" />
-              </View>
-            )}
-          />
-        </View>
-      </Modal>
-
-      {isOwner ? (
-        <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
-          {isActive ? (
-            <TouchableOpacity
-              style={[styles.outlineButton, partnersLoading && styles.buttonDisabled]}
-              onPress={handleMarkSold}
-              disabled={partnersLoading}
-            >
-              {partnersLoading ? (
-                <ActivityIndicator color="#ff3b30" />
-              ) : (
-                <>
-                  <Ionicons name="checkmark-done-outline" size={20} color="#ff3b30" />
-                  <Text style={styles.outlineButtonText}>Satıldı olarak işaretle</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          ) : null}
-          {isActive ? (
-            <TouchableOpacity
-              style={[styles.contactButton, isActive && styles.contactButtonTightTop]}
-              onPress={() => router.push(editListingHref(listing.id))}
-            >
-              <Ionicons name="create-outline" size={20} color="#fff" />
-              <Text style={styles.contactButtonText}>İlanı düzenle</Text>
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.footerDisabled, { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
-              <Ionicons name="lock-closed-outline" size={20} color="#999" />
-              <Text style={[styles.footerDisabledText, { marginLeft: 6 }]}>Düzenleme kapalı</Text>
-            </View>
-          )}
-          {isActive ? (
-            <TouchableOpacity
-              style={[styles.outlineButton, boostBusy && styles.buttonDisabled]}
-              onPress={() => {
-                boostMerchantOidRef.current = null;
-                boostPayHandledRef.current = false;
-                setBoostUrl(null);
-                setBoostModalVisible(true);
-              }}
-              disabled={boostBusy}
-            >
-              <Ionicons name="rocket-outline" size={20} color="#ff3b30" />
-              <Text style={styles.outlineButtonText}>Öne çıkar</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+      {isDesktop ? (
+        desktopContent
       ) : (
-        <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
-          {user && (isActive || myPurchase) ? (
-            <>
-              {myPurchase?.canRate ||
-              myPurchase?.status === 'pending_buyer_confirmation' ||
-              myPurchase?.status === 'pending' ||
-              myPurchase?.status === 'confirmed' ? (
-                <View style={styles.footerRow}>
-                  <TouchableOpacity style={[styles.footerHalf, styles.contactButton]} onPress={handleContact}>
-                    <Ionicons name="chatbubble" size={20} color="#fff" />
-                    <Text style={styles.contactButtonText}>Mesaj</Text>
-                  </TouchableOpacity>
-                  {myPurchase?.canRate ? (
-                    <TouchableOpacity
-                      style={[styles.footerHalf, styles.secondaryCta]}
-                      onPress={() => setRateModalVisible(true)}
-                    >
-                      <Ionicons name="star-outline" size={20} color="#ff3b30" />
-                      <Text style={styles.secondaryCtaText}>Değerlendir</Text>
-                    </TouchableOpacity>
-                  ) : myPurchase?.status === 'pending_buyer_confirmation' ? (
-                    <TouchableOpacity
-                      style={[styles.footerHalf, styles.secondaryCta]}
-                      onPress={() => void handleBuyerConfirmSold()}
-                      disabled={purchaseBusy}
-                    >
-                      {purchaseBusy ? (
-                        <ActivityIndicator color="#ff3b30" />
-                      ) : (
-                        <>
-                          <Ionicons name="checkmark-circle-outline" size={20} color="#ff3b30" />
-                          <Text style={styles.secondaryCtaText}>Satışı onayla</Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-                  ) : myPurchase?.status === 'pending' ? (
-                    <View style={[styles.footerHalf, styles.footerDisabled]}>
-                      <Ionicons name="time-outline" size={20} color="#999" />
-                      <Text style={styles.footerDisabledText}>Onay bekliyor</Text>
-                    </View>
-                  ) : myPurchase?.status === 'confirmed' ? (
-                    <View style={[styles.footerHalf, styles.footerDisabled]}>
-                      <Ionicons name="checkmark-circle-outline" size={20} color="#2e7d32" />
-                      <Text style={[styles.footerDisabledText, { color: '#2e7d32' }]}>Tamamlandı</Text>
-                    </View>
-                  ) : null}
-                </View>
-              ) : (
-                <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
-                  <Ionicons name="chatbubble" size={20} color="#fff" />
-                  <Text style={styles.contactButtonText}>Mesaj</Text>
-                </TouchableOpacity>
-              )}
-              {myPurchase?.status === 'pending_buyer_confirmation' ? (
-                <TouchableOpacity
-                  style={styles.rejectSoldLink}
-                  onPress={() => void handleBuyerRejectSold()}
-                  disabled={purchaseBusy}
-                >
-                  <Text style={styles.rejectSoldLinkText}>Satış bildirimini reddet</Text>
-                </TouchableOpacity>
-              ) : null}
-            </>
-          ) : (
-            <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
-              <Ionicons name="chatbubble" size={20} color="#fff" />
-              <Text style={styles.contactButtonText}>Mesaj Gönder</Text>
+        <>
+          <View
+            style={[
+              styles.header,
+              { top: insets.top + (publishedBanner ? 50 : 8) },
+            ]}
+          >
+            <TouchableOpacity style={styles.backButton} onPress={goBack}>
+              <Ionicons name="arrow-back" size={24} color="#333" />
             </TouchableOpacity>
-          )}
-          {!user && isActive ? (
-            <Text style={styles.footerNote}>Satıcıya yazmak için giriş yapın</Text>
-          ) : null}
-        </View>
+            <View style={styles.headerActions}>
+              <TouchableOpacity style={styles.headerButton} onPress={handleShare}>
+                <Ionicons name="share-outline" size={24} color="#333" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.headerButton} onPress={handleReport}>
+                <Ionicons name="flag-outline" size={24} color="#333" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {gallery}
+            {info}
+            {description}
+            {questions}
+            {seller}
+
+            <View style={{ height: 8 }} />
+          </ScrollView>
+        </>
       )}
 
+      {isDesktop ? (
+        <DesktopImageViewer
+          visible={imageViewerVisible}
+          onClose={() => setImageViewerVisible(false)}
+          images={listing.images ?? []}
+          index={activeImageIndex}
+          onIndexChange={setActiveImageIndex}
+        />
+      ) : (
+        <Modal
+          visible={imageViewerVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setImageViewerVisible(false)}
+        >
+          <View style={styles.imageViewerBackdrop}>
+            <View style={[styles.header, { top: insets.top + 8 }]}>
+              <TouchableOpacity style={styles.backButton} onPress={() => setImageViewerVisible(false)}>
+                <Ionicons name="close" size={26} color="#fff" />
+              </TouchableOpacity>
+              <View style={styles.headerActions} />
+            </View>
+            <FlatList
+              data={listing.images ?? []}
+              keyExtractor={(uri, idx) => `${idx}:${uri}`}
+              horizontal
+              pagingEnabled
+              initialScrollIndex={Math.max(0, Math.min(imageViewerIndex, (listing.images ?? []).length - 1))}
+              getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+              showsHorizontalScrollIndicator={false}
+              renderItem={({ item }) => (
+                <View style={{ width, justifyContent: 'center', alignItems: 'center' }}>
+                  <Image source={{ uri: String(item) }} style={[styles.imageViewerImage, { width }]} resizeMode="contain" />
+                </View>
+              )}
+            />
+          </View>
+        </Modal>
+      )}
+
+      {isDesktop ? null : actions}
+
       <Modal visible={askModalVisible} animationType="fade" transparent>
-        <Pressable style={styles.modalBackdrop} onPress={() => Keyboard.dismiss()}>
+        <Pressable style={[styles.modalBackdrop, isDesktop && styles.modalBackdropDesktop]} onPress={() => Keyboard.dismiss()}>
           <KeyboardAwareScrollView
             enableOnAndroid
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[
               styles.modalScrollContent,
+              isDesktop && styles.modalBackdropDesktop,
               qaModalKeyboardPad > 0 && { paddingBottom: qaModalKeyboardPad },
             ]}
             extraScrollHeight={Platform.OS === 'android' ? 96 : 12}
@@ -1041,6 +1136,7 @@ export default function ListingDetailScreen() {
               onPress={() => undefined}
               style={[
                 styles.modalCard,
+                isDesktop && styles.modalCardDesktop,
                 {
                   marginBottom: 8 + insets.bottom + qaModalKeyboardPad,
                   alignSelf: 'center',
@@ -1090,12 +1186,13 @@ export default function ListingDetailScreen() {
       </Modal>
 
       <Modal visible={answerModalVisible} animationType="fade" transparent>
-        <Pressable style={styles.modalBackdrop} onPress={() => Keyboard.dismiss()}>
+        <Pressable style={[styles.modalBackdrop, isDesktop && styles.modalBackdropDesktop]} onPress={() => Keyboard.dismiss()}>
           <KeyboardAwareScrollView
             enableOnAndroid
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[
               styles.modalScrollContent,
+              isDesktop && styles.modalBackdropDesktop,
               qaModalKeyboardPad > 0 && { paddingBottom: qaModalKeyboardPad },
             ]}
             extraScrollHeight={Platform.OS === 'android' ? 96 : 12}
@@ -1105,6 +1202,7 @@ export default function ListingDetailScreen() {
               onPress={() => undefined}
               style={[
                 styles.modalCard,
+                isDesktop && styles.modalCardDesktop,
                 {
                   marginBottom: 8 + insets.bottom + qaModalKeyboardPad,
                   alignSelf: 'center',
@@ -1162,8 +1260,8 @@ export default function ListingDetailScreen() {
       </Modal>
 
       <Modal visible={boostModalVisible} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { width: '92%', maxWidth: 520, marginBottom: 8 + insets.bottom, alignSelf: 'center' }]}>
+        <View style={[styles.modalBackdrop, isDesktop && styles.modalBackdropDesktop]}>
+          <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop, { width: '92%', maxWidth: 520, marginBottom: 8 + insets.bottom, alignSelf: 'center' }]}>
             <Text style={styles.modalTitle}>Öne çıkarma paketi</Text>
             {boostUrl ? (
               <View style={{ height: 520, width: '100%' }}>
@@ -1234,6 +1332,7 @@ export default function ListingDetailScreen() {
         <View
           style={[
             styles.modalBackdrop,
+            isDesktop && styles.modalBackdropDesktop,
             rateModalKeyboardPad > 0 && { paddingBottom: rateModalKeyboardPad },
           ]}
         >
@@ -1243,9 +1342,9 @@ export default function ListingDetailScreen() {
             bounces={false}
             showsVerticalScrollIndicator={false}
             style={styles.rateModalScroll}
-            contentContainerStyle={styles.rateModalScrollContent}
+            contentContainerStyle={[styles.rateModalScrollContent, isDesktop && styles.modalBackdropDesktop]}
           >
-            <View style={styles.modalCard}>
+            <View style={[styles.modalCard, isDesktop && styles.modalCardDesktop]}>
               <Text style={styles.modalTitle}>Satıcıyı değerlendirin</Text>
               <Text style={styles.modalSubtitle}>{listing.sellerName}</Text>
               <View style={styles.starsRow}>
@@ -1289,8 +1388,8 @@ export default function ListingDetailScreen() {
       </Modal>
 
       <Modal visible={soldPartnersModalVisible} animationType="slide" transparent>
-        <View style={styles.partnersModalBackdrop}>
-          <View style={styles.partnersModalCard}>
+        <View style={[styles.partnersModalBackdrop, isDesktop && styles.modalBackdropDesktop]}>
+          <View style={[styles.partnersModalCard, isDesktop && styles.modalCardDesktop]}>
             <Text style={styles.partnersModalTitle}>Alıcıyı seçin</Text>
             <Text style={styles.partnersModalSubtitle}>
               Bu ilan için mesajlaştığınız kişiler. Satışı onaylaması için birini seçin.
@@ -1404,8 +1503,6 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   image: {
-    width,
-    height: width,
     backgroundColor: '#f5f5f5',
   },
   imagePagination: {
@@ -1759,6 +1856,66 @@ const styles = StyleSheet.create({
     borderTopColor: '#e0e0e0',
     gap: 10,
   },
+  footerDesktop: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    gap: 10,
+  },
+  desktopPage: {
+    width: '100%',
+    maxWidth: PAGE_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_PADDING,
+    paddingBottom: 48,
+  },
+  desktopToolbar: {
+    flexDirection: 'row',
+    gap: 20,
+    paddingVertical: 16,
+  },
+  desktopToolButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 32,
+  },
+  desktopToolText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+  },
+  desktopColumns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 24,
+  },
+  desktopMain: {
+    flex: 1,
+    minWidth: 0,
+    gap: 20,
+  },
+  desktopSide: {
+    width: 380,
+    gap: 20,
+    // Yalnızca tarayıcıda çizilir; React Native tiplerinde 'sticky' yok.
+    ...({ position: 'sticky', top: 20 } as object),
+  },
+  desktopCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    backgroundColor: '#fff',
+    padding: 4,
+  },
+  modalBackdropDesktop: {
+    justifyContent: 'center',
+  },
+  modalCardDesktop: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    borderRadius: 16,
+  },
   footerRow: {
     flexDirection: 'row',
     gap: 10,
@@ -1894,7 +2051,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
   imageViewerImage: {
-    width: width,
     height: '100%',
   },
   qaDeleteOnlyBtn: {

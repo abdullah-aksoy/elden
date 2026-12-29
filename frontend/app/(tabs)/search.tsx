@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,9 +9,10 @@ import {
   ActivityIndicator,
   Platform,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTabContentBottomPadding } from '../../src/lib/tabBarInsets';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +20,18 @@ import { listingAPI } from '../../src/services/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
 import { Listing } from '../../src/types';
+import {
+  DESKTOP_LISTING_LIMIT,
+  PAGE_BACKGROUND,
+  PAGE_MAX_WIDTH,
+  PAGE_PADDING,
+  useIsDesktop,
+  useListingGrid,
+} from '../../src/lib/responsive';
+
+/** Masaüstünde filtre sütunu ve ilanlarla arasındaki boşluk. */
+const SIDEBAR_WIDTH = 300;
+const SIDEBAR_GAP = 24;
 
 const CONDITIONS = [
   { id: 'all', name: 'Tümü' },
@@ -41,12 +54,16 @@ export default function SearchScreen() {
   const [locationLoading, setLocationLoading] = useState(false);
   const router = useRouter();
   const tabBottomPad = useTabContentBottomPadding();
+  const isDesktop = useIsDesktop();
+  const { columns, gap, cardWidth } = useListingGrid(SIDEBAR_WIDTH + SIDEBAR_GAP);
+  const { q } = useLocalSearchParams<{ q?: string }>();
 
-  const handleSearch = async () => {
+  const handleSearch = async (text = searchText) => {
     setLoading(true);
     try {
       const params: Record<string, string | number> = {};
-      if (searchText) params.search = searchText;
+      if (isDesktop) params.limit = DESKTOP_LISTING_LIMIT;
+      if (text) params.search = text;
       if (selectedCondition !== 'all') params.condition = selectedCondition;
       if (minPrice) params.minPrice = parseFloat(minPrice);
       if (maxPrice) params.maxPrice = parseFloat(maxPrice);
@@ -61,6 +78,14 @@ export default function SearchScreen() {
       setLoading(false);
     }
   };
+
+  // Masaüstünde arama kutusu üst menüdedir ve metni adresteki `q` ile gönderir.
+  useEffect(() => {
+    if (!isDesktop) return;
+    setSearchText(q ?? '');
+    void handleSearch(q ?? '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filtreler yalnızca "Ara" ile uygulanır
+  }, [isDesktop, q]);
 
   const loadCurrentLocationForSearch = async () => {
     if (Platform.OS === 'web') {
@@ -140,15 +165,150 @@ export default function SearchScreen() {
     }
   };
 
-  const renderListing = ({ item, index }: { item: Listing; index: number }) => (
-    <View style={{ marginLeft: index % 2 === 0 ? 0 : 16 }}>
-      <ListingCard
-        listing={item}
-        onPress={() => router.push(`/listing/${item.id}`)}
-        onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
-      />
-    </View>
+  const renderListing = ({ item }: { item: Listing }) => (
+    <ListingCard
+      listing={item}
+      width={cardWidth}
+      onPress={() => router.push(`/listing/${item.id}`)}
+      onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
+    />
   );
+
+  const filters = (
+    <>
+      <View style={styles.filterRow}>
+        <Text style={styles.filterLabel}>Fiyat aralığı (₺)</Text>
+        <View style={styles.priceInputs}>
+          <TextInput
+            style={styles.priceInput}
+            placeholder="Min"
+            placeholderTextColor="#999"
+            value={minPrice}
+            onChangeText={setMinPrice}
+            keyboardType="numeric"
+          />
+          <Text style={styles.priceSeparator}>—</Text>
+          <TextInput
+            style={styles.priceInput}
+            placeholder="Max"
+            placeholderTextColor="#999"
+            value={maxPrice}
+            onChangeText={setMaxPrice}
+            keyboardType="numeric"
+          />
+        </View>
+      </View>
+
+      <Text style={styles.filterLabel}>Ürün durumu</Text>
+      <View style={styles.conditionGrid}>
+        {CONDITIONS.map((condition) => (
+          <TouchableOpacity
+            key={condition.id}
+            style={[
+              styles.conditionChip,
+              selectedCondition === condition.id && styles.conditionChipActive,
+            ]}
+            onPress={() => setSelectedCondition(condition.id)}
+            activeOpacity={0.7}
+          >
+            <Text
+              style={[
+                styles.conditionText,
+                selectedCondition === condition.id && styles.conditionTextActive,
+              ]}
+              numberOfLines={2}
+            >
+              {condition.name}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={[styles.filterLabel, { marginTop: 8 }]}>Konum</Text>
+      {Platform.OS === 'web' ? null : (
+        <>
+          <TouchableOpacity
+            style={[styles.locationGpsButton, locationLoading && styles.locationGpsButtonDisabled]}
+            onPress={() => void loadCurrentLocationForSearch()}
+            disabled={locationLoading}
+            activeOpacity={0.8}
+          >
+            {locationLoading ? (
+              <ActivityIndicator size="small" color="#ff3b30" />
+            ) : (
+              <>
+                <Ionicons name="navigate" size={20} color="#ff3b30" />
+                <Text style={styles.locationGpsButtonText}>Mevcut konuma göre ara</Text>
+              </>
+            )}
+          </TouchableOpacity>
+          <Text style={styles.locationHint}>
+            GPS ile il / ilçeniz doldurulur ve hemen arama yapılır. İsterseniz aşağıdan elle seçin.
+          </Text>
+        </>
+      )}
+      <ProvinceDistrictPicker
+        compact
+        city={city}
+        district={district}
+        onCityChange={setCity}
+        onDistrictChange={setDistrict}
+      />
+
+      <TouchableOpacity style={styles.searchButton} onPress={() => void handleSearch()}>
+        <Ionicons name="search" size={20} color="#fff" />
+        <Text style={styles.searchButtonText}>Ara</Text>
+      </TouchableOpacity>
+    </>
+  );
+
+  const results = loading ? (
+    <View style={styles.loadingContainer}>
+      <ActivityIndicator size="large" color="#ff3b30" />
+    </View>
+  ) : (
+    <FlatList
+      data={listings}
+      renderItem={renderListing}
+      keyExtractor={(item) => item.id}
+      key={columns}
+      numColumns={columns}
+      contentContainerStyle={[styles.listContent, isDesktop && styles.listContentDesktop, { paddingBottom: tabBottomPad }]}
+      columnWrapperStyle={{ gap }}
+      ListEmptyComponent={
+        <View style={styles.emptyContainer}>
+          <Ionicons name="search-outline" size={64} color="#ccc" />
+          <Text style={styles.emptyText}>
+            {searchText ||
+            minPrice ||
+            maxPrice ||
+            selectedCondition !== 'all' ||
+            city ||
+            district
+              ? 'İlan bulunamadı'
+              : 'Arama yapmak için yukarıdaki filtreleri kullanın'}
+          </Text>
+        </View>
+      }
+    />
+  );
+
+  if (isDesktop) {
+    return (
+      <View style={styles.desktopBackground}>
+      <View style={styles.desktopPage}>
+        <ScrollView style={styles.sidebar} contentContainerStyle={styles.sidebarContent}>
+          <Text style={styles.sidebarTitle}>Filtreler</Text>
+          {filters}
+        </ScrollView>
+        <View style={styles.desktopResults}>
+          <Text style={styles.desktopHeading}>{q ? `“${q}” için sonuçlar` : 'Tüm ilanlar'}</Text>
+          {results}
+        </View>
+      </View>
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -174,7 +334,7 @@ export default function SearchScreen() {
             placeholderTextColor="#999"
             value={searchText}
             onChangeText={setSearchText}
-            onSubmitEditing={handleSearch}
+            onSubmitEditing={() => void handleSearch()}
             returnKeyType="search"
           />
           {searchText.length > 0 && (
@@ -185,124 +345,16 @@ export default function SearchScreen() {
         </View>
 
         {filtersOpen ? (
-          <>
-            <View style={styles.filterRow}>
-              <Text style={styles.filterLabel}>Fiyat araligi (TRY)</Text>
-              <View style={styles.priceInputs}>
-                <TextInput
-                  style={styles.priceInput}
-                  placeholder="Min"
-                  placeholderTextColor="#999"
-                  value={minPrice}
-                  onChangeText={setMinPrice}
-                  keyboardType="numeric"
-                />
-                <Text style={styles.priceSeparator}>—</Text>
-                <TextInput
-                  style={styles.priceInput}
-                  placeholder="Max"
-                  placeholderTextColor="#999"
-                  value={maxPrice}
-                  onChangeText={setMaxPrice}
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-
-            <Text style={styles.filterLabel}>Ürün durumu</Text>
-            <View style={styles.conditionGrid}>
-              {CONDITIONS.map((condition) => (
-                <TouchableOpacity
-                  key={condition.id}
-                  style={[
-                    styles.conditionChip,
-                    selectedCondition === condition.id && styles.conditionChipActive,
-                  ]}
-                  onPress={() => setSelectedCondition(condition.id)}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.conditionText,
-                      selectedCondition === condition.id && styles.conditionTextActive,
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {condition.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={[styles.filterLabel, { marginTop: 8 }]}>Konum</Text>
-            <TouchableOpacity
-              style={[styles.locationGpsButton, locationLoading && styles.locationGpsButtonDisabled]}
-              onPress={() => void loadCurrentLocationForSearch()}
-              disabled={locationLoading}
-              activeOpacity={0.8}
-            >
-              {locationLoading ? (
-                <ActivityIndicator size="small" color="#ff3b30" />
-              ) : (
-                <>
-                  <Ionicons name="navigate" size={20} color="#ff3b30" />
-                  <Text style={styles.locationGpsButtonText}>Mevcut konuma gore ara</Text>
-                </>
-              )}
-            </TouchableOpacity>
-            <Text style={styles.locationHint}>
-              GPS ile il / ilceniz doldurulur ve hemen arama yapilir. Isterseniz asagidan manuel secin.
-            </Text>
-            <ProvinceDistrictPicker
-              compact
-              city={city}
-              district={district}
-              onCityChange={setCity}
-              onDistrictChange={setDistrict}
-            />
-
-            <TouchableOpacity style={styles.searchButton} onPress={handleSearch}>
-              <Ionicons name="search" size={20} color="#fff" />
-              <Text style={styles.searchButtonText}>Ara</Text>
-            </TouchableOpacity>
-          </>
+          filters
         ) : (
-          <TouchableOpacity style={styles.searchButtonCompact} onPress={handleSearch}>
+          <TouchableOpacity style={styles.searchButtonCompact} onPress={() => void handleSearch()}>
             <Ionicons name="search" size={20} color="#fff" />
             <Text style={styles.searchButtonText}>Ara</Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#ff3b30" />
-        </View>
-      ) : (
-        <FlatList
-          data={listings}
-          renderItem={renderListing}
-          keyExtractor={(item) => item.id}
-          numColumns={2}
-          contentContainerStyle={[styles.listContent, { paddingBottom: tabBottomPad }]}
-          columnWrapperStyle={styles.row}
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Ionicons name="search-outline" size={64} color="#ccc" />
-              <Text style={styles.emptyText}>
-                {searchText ||
-                minPrice ||
-                maxPrice ||
-                selectedCondition !== 'all' ||
-                city ||
-                district
-                  ? 'İlan bulunamadı'
-                  : 'Arama yapmak için yukarıdaki filtreleri kullanın'}
-              </Text>
-            </View>
-          }
-        />
-      )}
+      {results}
     </SafeAreaView>
   );
 }
@@ -380,6 +432,7 @@ const styles = StyleSheet.create({
   },
   priceInput: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: '#f5f5f5',
     borderRadius: 12,
     paddingHorizontal: 16,
@@ -485,8 +538,52 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
   },
-  row: {
-    justifyContent: 'space-between',
+  listContentDesktop: {
+    paddingHorizontal: 0,
+    paddingTop: 0,
+  },
+  desktopBackground: {
+    flex: 1,
+    backgroundColor: PAGE_BACKGROUND,
+  },
+  desktopPage: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: SIDEBAR_GAP,
+    width: '100%',
+    maxWidth: PAGE_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_PADDING,
+  },
+  sidebar: {
+    flexGrow: 0,
+    flexShrink: 0,
+    width: SIDEBAR_WIDTH,
+    marginTop: 24,
+  },
+  sidebarContent: {
+    padding: 18,
+    marginBottom: 24,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    backgroundColor: '#fff',
+  },
+  sidebarTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  desktopResults: {
+    flex: 1,
+    minWidth: 0,
+  },
+  desktopHeading: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1a1a1a',
+    marginTop: 24,
+    marginBottom: 16,
   },
   emptyContainer: {
     alignItems: 'center',

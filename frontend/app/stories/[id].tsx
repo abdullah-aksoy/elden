@@ -41,9 +41,9 @@ export default function StoryViewerScreen() {
   if (!story) {
     return (
       <SafeAreaView style={styles.center} edges={['top', 'left', 'right']}>
-        <Text style={styles.error}>Story not found.</Text>
+        <Text style={styles.error}>Hikâye bulunamadı.</Text>
         <TouchableOpacity style={styles.close} onPress={() => router.back()}>
-          <Text style={styles.closeText}>Close</Text>
+          <Text style={styles.closeText}>Kapat</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -53,10 +53,10 @@ export default function StoryViewerScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.top}>
         <Text style={styles.topTitle} numberOfLines={1}>
-          {story.listingTitle || 'Story'}
+          {story.listingTitle || 'Hikâye'}
         </Text>
         <TouchableOpacity onPress={() => router.back()}>
-          <Text style={styles.closeText}>Close</Text>
+          <Text style={styles.closeText}>Kapat</Text>
         </TouchableOpacity>
       </View>
       <Video

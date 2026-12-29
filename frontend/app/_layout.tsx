@@ -1,18 +1,38 @@
 import '../src/lib/alertPolyfill';
 import React, { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Platform, View } from 'react-native';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
 import { getBackendHostname } from '../src/lib/backendUrl';
 import { InAppBannerHost } from '../src/components/InAppBanner';
+import { DesktopHeader } from '../src/components/DesktopHeader';
+import { useIsDesktop } from '../src/lib/responsive';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';
+
+/** Tarayıcı sekmesinin adı. İlan sayfası kendi başlığını yazar. */
+const PAGE_TITLES: Record<string, string> = {
+  '/search': 'Ara',
+  '/add-listing': 'İlan ver',
+  '/messages': 'Mesajlar',
+  '/profile': 'Profil',
+  '/auth/login': 'Giriş yap',
+  '/auth/register': 'Hesap oluştur',
+};
 
 function RootLayoutNav() {
   const { user, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const isDesktop = useIsDesktop();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || pathname.startsWith('/listing/')) return;
+    const page = pathname.startsWith('/chat/') ? 'Mesajlar' : PAGE_TITLES[pathname];
+    document.title = page ? `${page} | Elden` : 'Elden | İkinci el alım satım';
+  }, [pathname]);
   const lastHandledUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -79,7 +99,14 @@ function RootLayoutNav() {
     return null;
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const showDesktopHeader = isDesktop && !!user && segments[0] !== 'auth' && segments[0] !== 'stories';
+
+  return (
+    <View style={{ flex: 1 }}>
+      {showDesktopHeader ? <DesktopHeader /> : null}
+      <Stack screenOptions={{ headerShown: false }} />
+    </View>
+  );
 }
 
 export default function RootLayout() {

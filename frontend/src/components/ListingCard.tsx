@@ -5,17 +5,15 @@ import {
   Image,
   StyleSheet,
   TouchableOpacity,
-  Dimensions,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Listing } from '../types';
 
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - 48) / 2;
-
 interface ListingCardProps {
   listing: Listing;
+  /** useListingGrid().cardWidth */
+  width: number;
   onPress: () => void;
   onFavoritePress?: () => void;
   /** Örn. satıcı profilinde "Satıldı" rozeti */
@@ -24,13 +22,14 @@ interface ListingCardProps {
 
 export const ListingCard: React.FC<ListingCardProps> = ({
   listing,
+  width,
   onPress,
   onFavoritePress,
   statusBadge,
 }) => {
   const promoted = Boolean((listing as any).isPromoted);
   return (
-    <TouchableOpacity style={[styles.card, promoted && styles.promotedCard]} onPress={onPress} activeOpacity={0.7}>
+    <TouchableOpacity style={[styles.card, { width }, promoted && styles.promotedCard]} onPress={onPress} activeOpacity={0.7}>
       <View style={styles.imageContainer}>
         {listing.images && listing.images.length > 0 ? (
           <Image
@@ -88,7 +87,6 @@ export const ListingCard: React.FC<ListingCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    width: CARD_WIDTH,
     backgroundColor: '#fff',
     borderRadius: 12,
     marginBottom: 16,
@@ -112,7 +110,7 @@ const styles = StyleSheet.create({
   },
   image: {
     width: '100%',
-    height: CARD_WIDTH,
+    aspectRatio: 1,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
   },

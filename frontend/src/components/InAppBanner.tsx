@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useIsDesktop } from '../lib/responsive';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export type InAppBannerPayload = {
@@ -17,6 +18,7 @@ export function InAppBannerHost() {
   const [payload, setPayload] = useState<InAppBannerPayload | null>(null);
   const y = useRef(new Animated.Value(-120)).current;
   const hideTimer = useRef<any>(null);
+  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     _emit = (p) => {
@@ -41,7 +43,7 @@ export function InAppBannerHost() {
   if (!payload) return null;
 
   return (
-    <Animated.View style={[styles.wrap, { transform: [{ translateY: y }] }]}>
+    <Animated.View style={[styles.wrap, isDesktop && styles.wrapDesktop, { transform: [{ translateY: y }] }]}>
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={() => {
@@ -72,6 +74,7 @@ const styles = StyleSheet.create({
     right: 10,
     zIndex: 1000,
   },
+  wrapDesktop: { left: 'auto', right: 24, top: 80, width: 360 },
   card: {
     backgroundColor: '#111',
     borderRadius: 14,
