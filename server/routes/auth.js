@@ -6,7 +6,7 @@ const { settings } = require("../config");
 const { db, isDuplicate } = require("../db");
 const auth = require("../lib/auth");
 const { HttpError, body, newId, rateLimit } = require("../lib/http");
-const { sendMail } = require("../lib/mailer");
+const { isConfigured, sendMail } = require("../lib/mailer");
 const { userOut } = require("../lib/users");
 
 const router = Router();
@@ -42,7 +42,9 @@ router.post("/login", rateLimit(10), async (req, res) => {
 router.get("/me", auth.requireUser, (req, res) => res.json(userOut(req.user)));
 
 router.post("/forgot-password", rateLimit(5), async (req, res) => {
-  const user = await db.one("SELECT id, email FROM users WHERE email = ?", [body(req).email("email")]);
+  const email = body(req).email("email");
+  if (!isConfigured()) throw new HttpError(503, "Şifre sıfırlama e-postası henüz ayarlanmadı.");
+  const user = await db.one("SELECT id, email FROM users WHERE email = ?", [email]);
   // Hesap var mı yok mu belli olmasın diye yanıt hep aynıdır.
   if (user) {
     const token = crypto.randomBytes(32).toString("base64url");
