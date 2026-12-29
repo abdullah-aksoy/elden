@@ -31,6 +31,7 @@ import {
   MOBILE_LISTING_LIMIT,
   PAGE_BACKGROUND,
   PAGE_MAX_WIDTH,
+  SCROLLBAR,
   PAGE_PADDING,
   useIsDesktop,
   useListingGrid,
@@ -91,7 +92,8 @@ export default function SearchScreen() {
   const router = useRouter();
   const tabBottomPad = useTabContentBottomPadding();
   const isDesktop = useIsDesktop();
-  const { columns, gap, cardWidth } = useListingGrid(SIDEBAR_WIDTH + SIDEBAR_GAP);
+  // Masaüstünde sonuç listesi kendi içinde kayar; çubuğu son sütunu kesmesin.
+  const { columns, gap, cardWidth } = useListingGrid(SIDEBAR_WIDTH + SIDEBAR_GAP + SCROLLBAR);
   const { q, f, t } = useLocalSearchParams<{ q?: string; f?: string; t?: string }>();
   const [mapOpen, setMapOpen] = useState(false);
 
@@ -589,7 +591,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   conditionChip: {
-    width: '48%',
+    // Sabit yüzde yerine esneyen genişlik: kaydırma çubuğu paneli daraltınca da iki sütun kalır.
+    flexBasis: '40%',
+    flexGrow: 1,
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 12,
