@@ -17,6 +17,7 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { errorMessage } from '../../src/lib/errors';
 import { Logo } from '../../src/components/Logo';
 import { setReturnTo } from '../../src/lib/useRequireLogin';
+import { PolicyLinks } from '../../src/components/PolicyPage';
 import { colors } from '../../src/theme';
 
 export default function LoginScreen() {
@@ -143,6 +144,7 @@ export default function LoginScreen() {
           <TouchableOpacity style={styles.guestLink} onPress={browseAsGuest}>
             <Text style={styles.forgotLinkText}>Üye olmadan ilanlara bak</Text>
           </TouchableOpacity>
+          <PolicyLinks />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

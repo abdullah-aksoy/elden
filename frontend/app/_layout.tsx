@@ -24,13 +24,17 @@ const PAGE_TITLES: Record<string, string> = {
   '/auth/register': 'Hesap oluştur',
   '/account': 'Hesap ayarları',
   '/admin': 'Şikâyetler',
+  '/gizlilik': 'Gizlilik politikası',
+  '/kvkk': 'KVKK aydınlatma metni',
 };
 
-/** Üye olmadan açılan sayfalar: ana sayfa, arama, ilan, satıcı profili ve hikâye. */
+const PUBLIC_PAGES = ['listing', 'user', 'stories', 'gizlilik', 'kvkk', '+not-found'];
+
+/** Üye olmadan açılan sayfalar. */
 function isPublic(segments: string[]): boolean {
   const [first, second] = segments;
   if (first === '(tabs)') return second === 'home' || second === 'search';
-  return !first || first === 'listing' || first === 'user' || first === 'stories' || first === '+not-found';
+  return !first || PUBLIC_PAGES.includes(first);
 }
 
 function RootLayoutNav() {

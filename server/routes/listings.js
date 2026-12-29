@@ -4,7 +4,7 @@ const { Router } = require("express");
 const { db } = require("../db");
 const { optionalUser, requireUser } = require("../lib/auth");
 const { HttpError, invalid, body, query, checkId, newId } = require("../lib/http");
-const { LISTING_SQL, closeListing, listingOut, firstImage, findListing, findOwnListing, isActive } =
+const { LISTING_SQL, closeListing, listingOut, findListing, findOwnListing, isActive } =
   require("../lib/listings");
 const { storeImage } = require("../lib/storage");
 
@@ -142,53 +142,6 @@ router.get("/", async (req, res) => {
   res.json(rows.map((r) => forViewer(r, req.user)));
 });
 
-/** Yarıçap içindeki ilanlar: önce indeksli kare süzgeci, sonra gerçek uzaklık. */
-function nearby(req, extraOrder, limit, skip) {
-  const q = query(req);
-  const lat = q.num("lat", { required: true, min: -90, max: 90 });
-  const lng = q.num("lng", { required: true, min: -180, max: 180 });
-  const radius = Math.max(100, Math.min(200_000, q.num("radiusKm", { fallback: 10 }) * 1000));
-  const dLat = radius / 111_000;
-  const dLng = Math.min(180, dLat / Math.max(0.01, Math.cos((lat * Math.PI) / 180)));
-  return db.all(
-    `SELECT * FROM (
-       SELECT x.*, 12742000 * ASIN(LEAST(1, SQRT(
-         POW(SIN(RADIANS(x.lat - ?) / 2), 2) +
-         COS(RADIANS(?)) * COS(RADIANS(x.lat)) * POW(SIN(RADIANS(x.lng - ?) / 2), 2)))) AS distance
-       FROM (${LISTING_SQL} WHERE l.status = 'aktif'
-         AND l.lat BETWEEN ? AND ? AND l.lng BETWEEN ? AND ?) x) y
-     WHERE distance <= ? ORDER BY ${extraOrder} distance, id LIMIT ? OFFSET ?`,
-    [
-      lat, lat, lng,
-      new Date(), req.user.id,
-      lat - dLat, lat + dLat, lng - dLng, lng + dLng,
-      radius, limit, skip,
-    ]
-  );
-}
-
-router.get("/nearby", async (req, res) => {
-  const { skip, limit } = page(query(req));
-  const rows = await nearby(req, "is_promoted DESC,", limit, skip);
-  res.json(rows.map((r) => ({ ...listingOut(r), distanceMeters: r.distance })));
-});
-
-router.get("/map", async (req, res) => {
-  const limit = Math.min(200, Math.max(1, Math.trunc(query(req).num("limit", { fallback: 200 }))));
-  const rows = await nearby(req, "", limit, 0);
-  res.json(
-    rows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      price: r.price,
-      lat: r.lat,
-      lng: r.lng,
-      image: firstImage(r.images),
-      distanceMeters: r.distance,
-    }))
-  );
-});
-
 router.get("/my/listings", async (req, res) => {
   const rows = await db.all(
     `${LISTING_SQL} WHERE l.seller_id = ? AND l.status <> 'kaldırıldı'
@@ -204,7 +157,7 @@ router.get("/my/favorites", async (req, res) => {
      WHERE l.status = 'aktif' ORDER BY l.created_at DESC, l.id LIMIT 100`,
     [new Date(), req.user.id, req.user.id]
   );
-  res.json(rows.map(listingOut));
+  res.json(rows.map((r) => forViewer(r, req.user)));
 });
 
 router.get("/:id", async (req, res) => {

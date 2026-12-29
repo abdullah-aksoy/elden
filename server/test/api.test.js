@@ -129,18 +129,13 @@ test("ilan, arama, konum ve favori", async () => {
   assert.deepEqual(await list("search=%25"), []);
   assert.deepEqual(await list("limit=1&skip=1"), [id]);
 
-  const near = await t.call("GET", "/listings/nearby?lat=38.46&lng=27.23&radiusKm=5", { user: alici });
-  assert.deepEqual(near.map((l) => l.id), [id]);
-  assert.ok(near[0].distanceMeters > 800 && near[0].distanceMeters < 950);
-  const pins = await t.call("GET", "/listings/map?lat=38.46&lng=27.22", { user: alici });
-  assert.equal(pins[0].image, "https://cdn.example/a.jpg");
-
   await t.call("POST", `/listings/${id}/favorite`, { user: alici });
   await t.call("POST", `/listings/${id}/favorite`, { user: alici, status: 400 });
   const one = await t.call("GET", `/listings/${id}`, { user: alici });
   assert.deepEqual([one.isFavorited, one.favoriteCount, one.views, one.price], [true, 1, 1, 1500.5]);
   assert.match(one.createdAt, /Z$/);
-  assert.equal((await t.call("GET", "/listings/my/favorites", { user: alici })).length, 1);
+  const favorites = await t.call("GET", "/listings/my/favorites", { user: alici });
+  assert.deepEqual(favorites.map((l) => l.location), [{ city: "İzmir", district: "Bornova" }]);
   await t.call("DELETE", `/listings/${id}/favorite`, { user: alici });
 
   await t.call("PUT", `/listings/${id}`, { user: alici, json: { price: 1 }, status: 403 });
@@ -304,7 +299,7 @@ test("üye olmadan gezilir, kişisel uçlar kapalı kalır", async () => {
   assert.equal((await t.call("GET", `/listings/${id}`, { user: satici })).location.lat, 38.46);
   await t.call("GET", `/listings/${id}/questions`);
   await t.call("GET", "/stories");
-  for (const url of ["/listings/my/listings", "/listings/my/favorites", `/listings/${id}/my-purchase`, "/purchases/seller/pending", "/listings/nearby?lat=1&lng=1"]) {
+  for (const url of ["/listings/my/listings", "/listings/my/favorites", `/listings/${id}/my-purchase`, "/purchases/seller/pending"]) {
     await t.call("GET", url, { status: 401 });
   }
   await t.call("POST", `/listings/${id}/favorite`, { status: 401 });
