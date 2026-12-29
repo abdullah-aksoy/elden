@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
     borderColor: colors.ink,
     backgroundColor: colors.field,
   },
-  // Odak çerçevesini dıştaki kutu çizer; 'outlineWidth' yalnızca tarayıcıda geçerli.
-  input: { flex: 1, minWidth: 0, height: 56, fontSize: 26, fontWeight: '700', color: colors.ink, ...({ outlineWidth: 0 } as object) },
+  // Odak çerçevesini dıştaki kutu çizer; 'outlineStyle' yalnızca tarayıcıda geçerli.
+  input: { flex: 1, minWidth: 0, height: 56, fontSize: 26, fontWeight: '700', color: colors.ink, ...({ outlineStyle: 'none' } as object) },
   currency: { marginLeft: 8, fontSize: 24, fontWeight: '700', color: colors.muted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   chip: { minHeight: 38, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 19, borderWidth: 1, borderColor: colors.line },
