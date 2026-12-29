@@ -1,4 +1,6 @@
+import '../src/lib/alertPolyfill';
 import React, { useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/contexts/AuthContext';
@@ -14,6 +16,8 @@ function RootLayoutNav() {
   const lastHandledUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    // Web'de adresi expo-router zaten açar; burada tekrar yönlendirmek sayfayı döngüye sokar.
+    if (Platform.OS === 'web') return;
     const handle = (u: string | null | undefined) => {
       if (!u) return;
       if (lastHandledUrlRef.current === u) return;

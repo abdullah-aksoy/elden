@@ -17,6 +17,21 @@
 
 Letgo tarzı ikinci el alım-satım deneyimi **yalnızca mobil** (iOS / Android) için tasarlanmıştır: **React Native (Expo)** istemci, **FastAPI** REST/WebSocket API ve **MongoDB**. Bu repoda **ayrı bir kullanıcı web sitesi veya yönetici web paneli yok**; ürün arayüzü mobil uygulamadır.
 
+## Hostinger sürümü (Node.js + MySQL)
+
+`elden.aaksoy.com` bu sürümle çalışır: `server.js` hem API'yi (`/api`) hem web arayüzünü (`web/`) sunar. Python, MongoDB ve R2 gerekmez.
+
+1. MySQL'de boş bir veritabanı oluştur. Tablolar ilk açılışta `server/schema.sql` dosyasından kurulur.
+2. `.env.hostinger.example` içindeki değerleri Hostinger panelindeki ortam değişkenlerine gir (yerelde `.env` olarak kopyala).
+3. Kurulum: `npm install`, başlatma: `npm start` (giriş dosyası `server.js`). Web çıktısı repoda hazır; `frontend/` değişirse `npm run build:web` çalıştır.
+
+- **Canlı mesajlar:** WebSocket yerine SSE (`/api/events`), çünkü Hostinger web planları gelen WebSocket kabul etmez.
+- **Fotoğraf ve videolar:** sunucuda `UPLOAD_DIR` altında durur, `/media` altından sunulur.
+- **Mobil uygulama:** `EXPO_PUBLIC_BACKEND_URL=https://elden.aaksoy.com` ile yeniden derlenmeli; eski derlemeler `/ws` aradığı için canlı mesaj alamaz.
+- **Testler:** gerçek bir MySQL/MariaDB ister. `TEST_DB_HOST`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `TEST_DB_NAME` (adı `_test` ile bitmeli, **içi silinir**) ile `npm test`.
+
+Aşağıdaki bölümler eski FastAPI + MongoDB sunucusunu anlatır.
+
 ## Belgeler (iki README arasındaki fark)
 
 | Dosya | Ne zaman okunur? | İçerik |

@@ -29,7 +29,7 @@ import { listingAPI, reportAPI, ratingAPI, purchaseAPI, paytrAPI, questionAPI } 
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Listing, MessagePartner, MyPurchaseState } from '../../src/types';
 import { requestBuyerSaleNotificationsRefresh } from '../../src/lib/buyerSaleNotificationEvents';
-import { WebView } from 'react-native-webview';
+import { PaymentFrame } from '../../src/components/PaymentFrame';
 import { wsClient } from '../../src/services/ws';
 import { isAxiosError } from 'axios';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -209,6 +209,33 @@ export default function ListingDetailScreen() {
     } finally {
       setBoostBusy(false);
     }
+  };
+
+  const handleBoostResult = async (ok: boolean) => {
+    if (boostPayHandledRef.current) return;
+    boostPayHandledRef.current = true;
+    const oid = boostMerchantOidRef.current;
+    if (ok && oid) {
+      try {
+        await paytrAPI.confirmPromo(oid);
+      } catch (e) {
+        // 403: canlı modda öne çıkarmayı PayTR bildirimi açar.
+        if (!isAxiosError(e) || e.response?.status !== 403) {
+          Alert.alert('Hata', fastApiErrorMessage(e, 'Öne çıkarma onaylanamadı.'));
+          boostPayHandledRef.current = false;
+          return;
+        }
+      }
+    }
+    setBoostModalVisible(false);
+    setBoostUrl(null);
+    boostMerchantOidRef.current = null;
+    if (!ok) {
+      Alert.alert('Hata', 'Ödeme başarısız.');
+      return;
+    }
+    void fetchListing();
+    Alert.alert('Başarılı', 'Ödeme tamamlandı. İlanınız öne çıkarıldı.');
   };
 
   const goBack = useCallback(() => {
@@ -1140,45 +1167,7 @@ export default function ListingDetailScreen() {
             <Text style={styles.modalTitle}>Öne çıkarma paketi</Text>
             {boostUrl ? (
               <View style={{ height: 520, width: '100%' }}>
-                <WebView
-                  source={{ uri: boostUrl }}
-                  onNavigationStateChange={(nav) => {
-                    const u = String(nav.url || '');
-                    if (u.includes('/payment/fail')) {
-                      if (boostPayHandledRef.current) return;
-                      boostPayHandledRef.current = true;
-                      setBoostModalVisible(false);
-                      setBoostUrl(null);
-                      boostMerchantOidRef.current = null;
-                      Alert.alert('Hata', 'Ödeme başarısız.');
-                      return;
-                    }
-                    if (!u.includes('/payment/success')) return;
-                    if (boostPayHandledRef.current) return;
-                    boostPayHandledRef.current = true;
-                    void (async () => {
-                      const oid = boostMerchantOidRef.current;
-                      try {
-                        if (oid) {
-                          await paytrAPI.confirmPromo(oid);
-                        }
-                      } catch (e) {
-                        if (isAxiosError(e) && e.response?.status === 403) {
-                          // Canli modda notify ile aktif olur; test modunda degilse kullanici yine de odemeyi tamamlamis olabilir.
-                        } else {
-                          Alert.alert('Hata', fastApiErrorMessage(e, 'Öne çıkarma onaylanamadı.'));
-                          boostPayHandledRef.current = false;
-                          return;
-                        }
-                      }
-                      setBoostModalVisible(false);
-                      setBoostUrl(null);
-                      boostMerchantOidRef.current = null;
-                      void fetchListing();
-                      Alert.alert('Başarılı', 'Ödeme tamamlandı. İlanınız öne çıkarıldı.');
-                    })();
-                  }}
-                />
+                <PaymentFrame url={boostUrl} onResult={(ok) => void handleBoostResult(ok)} />
               </View>
             ) : (
               <>
