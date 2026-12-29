@@ -12,16 +12,20 @@ import {
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTabContentBottomPadding } from '../../src/lib/tabBarInsets';
 import { Ionicons } from '@expo/vector-icons';
-import { listingAPI } from '../../src/services/api';
+import { PROVINCES, districtsOf } from '../../src/services/turkiyeApi';
+import { CATEGORIES, CONDITIONS, SORTS, type SortId, capitalize } from '../../src/lib/catalog';
+import { type ListingFilters, useListings } from '../../src/lib/useListings';
+import { ListFooter } from '../../src/components/ListFooter';
 import { ListingCard } from '../../src/components/ListingCard';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
 import { Listing } from '../../src/types';
 import {
   DESKTOP_LISTING_LIMIT,
+  MOBILE_LISTING_LIMIT,
   PAGE_BACKGROUND,
   PAGE_MAX_WIDTH,
   PAGE_PADDING,
@@ -34,20 +38,29 @@ import { colors } from '../../src/theme';
 const SIDEBAR_WIDTH = 300;
 const SIDEBAR_GAP = 24;
 
-const CONDITIONS = [
-  { id: 'all', name: 'Tümü' },
-  { id: 'yeni', name: 'Yeni' },
-  { id: 'az kullanılmış', name: 'Az Kullanılmış' },
-  { id: 'kullanılmış', name: 'Kullanılmış' },
-  { id: 'tamir edilmiş', name: 'Tamir Edilmiş' },
-];
+type Filters = {
+  search: string;
+  category: string;
+  condition: string;
+  minPrice: string;
+  maxPrice: string;
+  city: string;
+  district: string;
+  sort: SortId;
+};
+
+/** "1.500" ve "1500,50" yazımlarını sayıya çevirir. */
+function parsePrice(raw: string): number | null {
+  const n = Number(raw.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 export default function SearchScreen() {
   const [searchText, setSearchText] = useState('');
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [loading, setLoading] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedCondition, setSelectedCondition] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [sort, setSort] = useState<SortId>('new');
+  const [selectedCondition, setSelectedCondition] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [city, setCity] = useState('');
@@ -59,33 +72,57 @@ export default function SearchScreen() {
   const { columns, gap, cardWidth } = useListingGrid(SIDEBAR_WIDTH + SIDEBAR_GAP);
   const { q } = useLocalSearchParams<{ q?: string }>();
 
-  const handleSearch = async (text = searchText) => {
-    setLoading(true);
-    try {
-      const params: Record<string, string | number> = {};
-      if (isDesktop) params.limit = DESKTOP_LISTING_LIMIT;
-      if (text) params.search = text;
-      if (selectedCondition !== 'all') params.condition = selectedCondition;
-      if (minPrice) params.minPrice = parseFloat(minPrice);
-      if (maxPrice) params.maxPrice = parseFloat(maxPrice);
-      if (city.trim()) params.city = city.trim();
-      if (district.trim()) params.district = district.trim();
+  // Yazılan süzgeçler "Ara" ile uygulanır; uygulanan hali burada durur.
+  const [applied, setApplied] = useState<ListingFilters>({});
+  const { listings, loading, loadingMore, failed, refresh, refreshOnFocus, loadMore, toggleFavorite } = useListings(
+    applied,
+    isDesktop ? DESKTOP_LISTING_LIMIT : MOBILE_LISTING_LIMIT,
+  );
+  useFocusEffect(refreshOnFocus);
 
-      const response = await listingAPI.getAll(params);
-      setListings(response.data);
-    } catch (error) {
-      console.error('Search error:', error);
-    } finally {
-      setLoading(false);
+  const handleSearch = (changes: Partial<Filters> = {}) => {
+    const f: Filters = {
+      search: searchText,
+      category: selectedCategory,
+      condition: selectedCondition,
+      minPrice,
+      maxPrice,
+      city,
+      district,
+      sort,
+      ...changes,
+    };
+    const next: ListingFilters = {};
+    for (const [name, raw] of Object.entries(f)) {
+      const value = raw.trim();
+      if (!value || (name === 'sort' && value === 'new')) continue;
+      if (name !== 'minPrice' && name !== 'maxPrice') next[name] = value;
+      else {
+        const price = parsePrice(value);
+        if (price !== null) next[name] = price;
+      }
     }
+    setApplied(next);
   };
+
+  const clearFilters = () => {
+    setSelectedCategory('');
+    setSelectedCondition('');
+    setMinPrice('');
+    setMaxPrice('');
+    setCity('');
+    setDistrict('');
+    setSort('new');
+    setApplied(searchText.trim() ? { search: searchText.trim() } : {});
+  };
+  const hasFilters = Object.keys(applied).some((name) => name !== 'search');
 
   // Masaüstünde arama kutusu üst menüdedir ve metni adresteki `q` ile gönderir.
   useEffect(() => {
-    // Mobilde de sayfa boş açılmasın: ilk girişte bütün ilanlar gelir.
-    if (isDesktop) setSearchText(q ?? '');
-    void handleSearch(isDesktop ? (q ?? '') : undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- filtreler yalnızca "Ara" ile uygulanır
+    if (!isDesktop) return;
+    setSearchText(q ?? '');
+    handleSearch({ search: q ?? '' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- süzgeçler yalnızca "Ara" ile uygulanır
   }, [isDesktop, q]);
 
   const loadCurrentLocationForSearch = async () => {
@@ -115,30 +152,16 @@ export default function SearchScreen() {
         return;
       }
       const a = geocode[0];
-      const nextCity = (a.city || a.region || '').trim();
-      const nextDistrict = (a.district || a.subregion || '').trim();
+      const nextCity = (PROVINCES.includes(a.region ?? '') ? a.region! : a.city || a.region || '').trim();
+      // Telefonun verdiği ilçe adı listede yoksa bütün il aranır.
+      const nextDistrict = [a.subregion, a.district, a.city].find((d) => d && districtsOf(nextCity).includes(d)) ?? '';
       if (!nextCity) {
         Alert.alert('Hata', 'İl bilgisi çıkarılamadı. Listeden seçim yapın.');
         return;
       }
       setCity(nextCity);
       setDistrict(nextDistrict);
-      setLoading(true);
-      try {
-        const params: Record<string, string | number> = {};
-        if (searchText) params.search = searchText;
-        if (selectedCondition !== 'all') params.condition = selectedCondition;
-        if (minPrice) params.minPrice = parseFloat(minPrice);
-        if (maxPrice) params.maxPrice = parseFloat(maxPrice);
-        params.city = nextCity;
-        if (nextDistrict) params.district = nextDistrict;
-        const response = await listingAPI.getAll(params);
-        setListings(response.data);
-      } catch (e) {
-        console.error('Search error:', e);
-      } finally {
-        setLoading(false);
-      }
+      handleSearch({ city: nextCity, district: nextDistrict });
     } catch (e) {
       console.error('Location search error:', e);
       Alert.alert('Hata', 'Konum alınamadı. İnternet ve GPS’i kontrol edin.');
@@ -147,36 +170,43 @@ export default function SearchScreen() {
     }
   };
 
-  const handleFavorite = async (listingId: string, isFavorited: boolean) => {
-    try {
-      if (isFavorited) {
-        await listingAPI.removeFavorite(listingId);
-      } else {
-        await listingAPI.addFavorite(listingId);
-      }
-      setListings((prev) =>
-        prev.map((item) =>
-          item.id === listingId
-            ? { ...item, isFavorited: !isFavorited, favoriteCount: item.favoriteCount + (isFavorited ? -1 : 1) }
-            : item
-        )
-      );
-    } catch (error) {
-      console.error('Favorite error:', error);
-    }
-  };
-
   const renderListing = ({ item }: { item: Listing }) => (
     <ListingCard
       listing={item}
       width={cardWidth}
       onPress={() => router.push(`/listing/${item.id}`)}
-      onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
+      onFavoritePress={() => void toggleFavorite(item)}
     />
+  );
+
+  const chips = <T extends string>(options: { id: T; name: string }[], selected: T, onSelect: (id: T) => void) => (
+    <View style={styles.conditionGrid}>
+      {options.map(({ id, name }) => (
+        <TouchableOpacity
+          key={id}
+          style={[styles.conditionChip, selected === id && styles.conditionChipActive]}
+          onPress={() => onSelect(id)}
+          activeOpacity={0.7}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selected === id }}
+        >
+          <Text style={[styles.conditionText, selected === id && styles.conditionTextActive]} numberOfLines={2}>
+            {name}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
   );
 
   const filters = (
     <>
+      <Text style={[styles.filterLabel, { marginTop: 12 }]}>Kategori</Text>
+      {chips(
+        [{ id: '', name: 'Tümü' }, ...CATEGORIES.map((c) => ({ id: c.value, name: c.label }))],
+        selectedCategory,
+        setSelectedCategory,
+      )}
+
       <View style={styles.filterRow}>
         <Text style={styles.filterLabel}>Fiyat aralığı (₺)</Text>
         <View style={styles.priceInputs}>
@@ -201,29 +231,7 @@ export default function SearchScreen() {
       </View>
 
       <Text style={styles.filterLabel}>Ürün durumu</Text>
-      <View style={styles.conditionGrid}>
-        {CONDITIONS.map((condition) => (
-          <TouchableOpacity
-            key={condition.id}
-            style={[
-              styles.conditionChip,
-              selectedCondition === condition.id && styles.conditionChipActive,
-            ]}
-            onPress={() => setSelectedCondition(condition.id)}
-            activeOpacity={0.7}
-          >
-            <Text
-              style={[
-                styles.conditionText,
-                selectedCondition === condition.id && styles.conditionTextActive,
-              ]}
-              numberOfLines={2}
-            >
-              {condition.name}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {chips([{ id: '', name: 'Tümü' }, ...CONDITIONS.map((c) => ({ id: c, name: capitalize(c) }))], selectedCondition, setSelectedCondition)}
 
       <Text style={[styles.filterLabel, { marginTop: 8 }]}>Konum</Text>
       {Platform.OS === 'web' ? null : (
@@ -260,13 +268,37 @@ export default function SearchScreen() {
         style={styles.searchButton}
         onPress={() => {
           setFiltersOpen(false);
-          void handleSearch();
+          handleSearch();
         }}
       >
         <Ionicons name="search" size={20} color={colors.surface} />
         <Text style={styles.searchButtonText}>Ara</Text>
       </TouchableOpacity>
+      {hasFilters ? (
+        <TouchableOpacity style={styles.clearButton} onPress={clearFilters}>
+          <Text style={styles.clearText}>Filtreleri temizle</Text>
+        </TouchableOpacity>
+      ) : null}
     </>
+  );
+
+  const sortRow = (
+    <View style={styles.sortRow} accessibilityRole="radiogroup" accessibilityLabel="Sıralama">
+      {SORTS.map(({ id, name }) => (
+        <TouchableOpacity
+          key={id}
+          style={[styles.sortChip, sort === id && styles.sortChipActive]}
+          onPress={() => {
+            setSort(id);
+            handleSearch({ sort: id });
+          }}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: sort === id }}
+        >
+          <Text style={[styles.sortText, sort === id && styles.sortTextActive]}>{name}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
   );
 
   const results = loading ? (
@@ -276,6 +308,9 @@ export default function SearchScreen() {
   ) : (
     <FlatList
       data={listings}
+      onEndReached={loadMore}
+      onEndReachedThreshold={0.6}
+      ListFooterComponent={<ListFooter loading={loadingMore} />}
       renderItem={renderListing}
       keyExtractor={(item) => item.id}
       key={columns}
@@ -286,15 +321,13 @@ export default function SearchScreen() {
         <View style={styles.emptyContainer}>
           <Ionicons name="search-outline" size={64} color={colors.faint} />
           <Text style={styles.emptyText}>
-            {searchText ||
-            minPrice ||
-            maxPrice ||
-            selectedCondition !== 'all' ||
-            city ||
-            district
-              ? 'İlan bulunamadı'
-              : 'Arama yapmak için yukarıdaki filtreleri kullanın'}
+            {failed ? 'İlanlar yüklenemedi' : 'Aramanıza uyan ilan yok'}
           </Text>
+          {failed ? (
+            <TouchableOpacity style={styles.clearButton} onPress={() => void refresh()}>
+              <Text style={styles.clearText}>Tekrar dene</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       }
     />
@@ -309,7 +342,12 @@ export default function SearchScreen() {
           {filters}
         </ScrollView>
         <View style={styles.desktopResults}>
-          <Text style={styles.desktopHeading}>{q ? `“${q}” için sonuçlar` : 'Tüm ilanlar'}</Text>
+          <View style={styles.desktopTop}>
+            <Text style={styles.desktopHeading} numberOfLines={1}>
+              {q ? `“${q}” için sonuçlar` : 'Tüm ilanlar'}
+            </Text>
+            {sortRow}
+          </View>
           {results}
         </View>
       </View>
@@ -332,7 +370,11 @@ export default function SearchScreen() {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.searchSection}>
+      <ScrollView
+        style={filtersOpen ? styles.filtersOpen : styles.filtersClosed}
+        contentContainerStyle={styles.searchSection}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.searchBar}>
           <Ionicons name="search" size={20} color={colors.muted} style={styles.searchIcon} />
           <TextInput
@@ -341,14 +383,14 @@ export default function SearchScreen() {
             placeholderTextColor={colors.muted}
             value={searchText}
             onChangeText={setSearchText}
-            onSubmitEditing={() => void handleSearch()}
+            onSubmitEditing={() => handleSearch()}
             returnKeyType="search"
           />
           {searchText.length > 0 && (
             <TouchableOpacity
               onPress={() => {
                 setSearchText('');
-                void handleSearch('');
+                handleSearch({ search: '' });
               }}
             >
               <Ionicons name="close-circle" size={20} color={colors.muted} />
@@ -356,17 +398,33 @@ export default function SearchScreen() {
           )}
         </View>
 
-        {filtersOpen ? (
-          filters
-        ) : null}
-      </View>
+        {filtersOpen ? filters : sortRow}
+      </ScrollView>
 
-      {results}
+      {filtersOpen ? null : results}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  filtersOpen: { flex: 1 },
+  filtersClosed: { flexGrow: 0, flexShrink: 0 },
+  sortRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sortChip: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  sortChipActive: { borderColor: colors.ink, backgroundColor: colors.ink },
+  sortText: { fontSize: 13, fontWeight: '600', color: colors.text },
+  sortTextActive: { color: colors.surface },
+  clearButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  clearText: { fontSize: 15, fontWeight: '600', color: colors.brand },
+  desktopTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 24, marginBottom: 16 },
   container: {
     flex: 1,
     backgroundColor: colors.surface,
@@ -407,6 +465,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   searchBar: {
+    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.field,
@@ -580,8 +639,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: colors.ink,
-    marginTop: 24,
-    marginBottom: 16,
+    flexShrink: 1,
   },
   emptyContainer: {
     alignItems: 'center',

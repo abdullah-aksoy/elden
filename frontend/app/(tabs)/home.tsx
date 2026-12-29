@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,33 +15,25 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTabContentBottomPadding } from '../../src/lib/tabBarInsets';
 import { Ionicons } from '@expo/vector-icons';
-import { listingAPI, storyAPI } from '../../src/services/api';
+import { storyAPI } from '../../src/services/api';
 import { ListingCard } from '../../src/components/ListingCard';
 import { Listing } from '../../src/types';
 import {
   DESKTOP_LISTING_LIMIT,
+  MOBILE_LISTING_LIMIT,
   PAGE_MAX_WIDTH,
   PAGE_PADDING,
   useIsDesktop,
   useListingGrid,
 } from '../../src/lib/responsive';
+import { ListFooter } from '../../src/components/ListFooter';
+import { CATEGORIES } from '../../src/lib/catalog';
+import { useListings } from '../../src/lib/useListings';
 import { Logo } from '../../src/components/Logo';
 import { colors } from '../../src/theme';
 
-/** id: API filtre değeri; shortLabel: chip üzerinde gösterim */
-const CATEGORIES = [
-  { id: 'all', shortLabel: 'Tümü', icon: 'apps' as const },
-  { id: 'Elektronik', shortLabel: 'Elektronik', icon: 'laptop' as const },
-  { id: 'Ev & Yaşam', shortLabel: 'Ev & Yaşam', icon: 'home' as const },
-  { id: 'Moda & Aksesuar', shortLabel: 'Moda', icon: 'shirt' as const },
-  { id: 'Araç & Yedek Parça', shortLabel: 'Araç', icon: 'car' as const },
-  { id: 'Hobi & Oyun', shortLabel: 'Hobi', icon: 'game-controller' as const },
-];
-
 export default function HomeScreen() {
-  const [listings, setListings] = useState<Listing[]>([]);
   const [stories, setStories] = useState<{ id: string; thumbUrl?: string | null; listingTitle?: string | null }[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const router = useRouter();
@@ -49,96 +41,41 @@ export default function HomeScreen() {
   const isDesktop = useIsDesktop();
   const { columns, gap, cardWidth } = useListingGrid();
 
-  const fetchListings = useCallback(async (category?: string) => {
-    try {
-      const params = {
-        ...(category && category !== 'all' ? { category } : {}),
-        ...(isDesktop ? { limit: DESKTOP_LISTING_LIMIT } : {}),
-      };
-      const response = await listingAPI.getAll(params);
-      setListings(response.data);
-      const s = await storyAPI.getAll();
-      setStories(Array.isArray(s.data) ? s.data : []);
-    } catch (error) {
-      console.error('Fetch listings error:', error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [isDesktop]);
+  const { listings, loading, loadingMore, failed, refresh, refreshOnFocus, loadMore, toggleFavorite } = useListings(
+    selectedCategory === 'all' ? {} : { category: selectedCategory },
+    isDesktop ? DESKTOP_LISTING_LIMIT : MOBILE_LISTING_LIMIT,
+  );
 
-  useEffect(() => {
-    void fetchListings(selectedCategory);
-  }, [selectedCategory, fetchListings]);
+  const fetchStories = useCallback(
+    () =>
+      storyAPI.getAll().then(
+        ({ data }) => setStories(Array.isArray(data) ? data : []),
+        () => undefined,
+      ),
+    []
+  );
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      (async () => {
-        try {
-          const params = {
-            ...(selectedCategory !== 'all' ? { category: selectedCategory } : {}),
-            ...(isDesktop ? { limit: DESKTOP_LISTING_LIMIT } : {}),
-          };
-          const response = await listingAPI.getAll(params);
-          if (active) setListings(response.data);
-          const s = await storyAPI.getAll();
-          if (active) setStories(Array.isArray(s.data) ? s.data : []);
-        } catch (error) {
-          console.error('Fetch listings on focus error:', error);
-        }
-      })();
-      return () => {
-        active = false;
-      };
-    }, [selectedCategory, isDesktop])
+      void fetchStories();
+      refreshOnFocus();
+    }, [fetchStories, refreshOnFocus])
   );
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    void fetchListings(selectedCategory);
-  }, [selectedCategory, fetchListings]);
-
-  const handleFavorite = async (listingId: string, isFavorited: boolean) => {
-    try {
-      if (isFavorited) {
-        await listingAPI.removeFavorite(listingId);
-      } else {
-        await listingAPI.addFavorite(listingId);
-      }
-      // Update local state
-      setListings((prev) =>
-        prev.map((item) =>
-          item.id === listingId
-            ? {
-                ...item,
-                isFavorited: !isFavorited,
-                favoriteCount: item.favoriteCount + (isFavorited ? -1 : 1),
-              }
-            : item
-        )
-      );
-    } catch (error) {
-      console.error('Favorite error:', error);
-    }
-  };
+    await Promise.all([refresh(), fetchStories()]);
+    setRefreshing(false);
+  }, [refresh, fetchStories]);
 
   const renderListing = ({ item }: { item: Listing }) => (
     <ListingCard
       listing={item}
       width={cardWidth}
       onPress={() => router.push(`/listing/${item.id}`)}
-      onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
+      onFavoritePress={() => void toggleFavorite(item)}
     />
   );
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.centerContainer} edges={['top', 'left', 'right']}>
-        <ActivityIndicator size="large" color={colors.brand} />
-      </SafeAreaView>
-    );
-  }
 
   const storiesRow = (
     <View style={styles.storiesWrap}>
@@ -170,28 +107,28 @@ export default function HomeScreen() {
         contentContainerStyle={styles.categoryList}
         style={styles.categoryContainer}
       >
-        {CATEGORIES.map((item) => (
+        {[{ value: 'all', label: 'Tümü', icon: 'apps' as const }, ...CATEGORIES].map((item) => (
           <TouchableOpacity
-            key={item.id}
+            key={item.value}
             style={[
               styles.categoryItem,
-              selectedCategory === item.id && styles.categoryItemActive,
+              selectedCategory === item.value && styles.categoryItemActive,
             ]}
-            onPress={() => setSelectedCategory(item.id)}
+            onPress={() => setSelectedCategory(item.value)}
           >
             <Ionicons
               name={item.icon}
               size={18}
-              color={selectedCategory === item.id ? colors.surface : colors.text}
+              color={selectedCategory === item.value ? colors.surface : colors.text}
             />
             <Text
               style={[
                 styles.categoryText,
-                selectedCategory === item.id && styles.categoryTextActive,
+                selectedCategory === item.value && styles.categoryTextActive,
               ]}
               numberOfLines={2}
             >
-              {item.shortLabel}
+              {item.label}
             </Text>
           </TouchableOpacity>
         ))}
@@ -218,7 +155,10 @@ export default function HomeScreen() {
       )}
 
       <FlatList
-        data={listings}
+        data={loading ? [] : listings}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.6}
+        ListFooterComponent={<ListFooter loading={loadingMore} />}
         renderItem={renderListing}
         keyExtractor={(item) => item.id}
         key={columns}
@@ -239,13 +179,22 @@ export default function HomeScreen() {
           </View>
         }
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
+          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={colors.brand} />
         }
         ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator size="large" color={colors.brand} style={styles.emptyContainer} />
+          ) : (
           <View style={styles.emptyContainer}>
             <Ionicons name="file-tray-outline" size={64} color={colors.faint} />
-            <Text style={styles.emptyText}>İlan bulunamadı</Text>
+            <Text style={styles.emptyText}>{failed ? 'İlanlar yüklenemedi' : 'Burada henüz ilan yok'}</Text>
+            {failed ? (
+              <TouchableOpacity onPress={() => void onRefresh()} hitSlop={12}>
+                <Text style={styles.retry}>Tekrar dene</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
+          )
         }
       />
     </SafeAreaView>
@@ -253,14 +202,10 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  retry: { marginTop: 12, fontSize: 16, fontWeight: '600', color: colors.brand },
   container: {
     flex: 1,
     backgroundColor: colors.page,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   header: {
     flexDirection: 'row',

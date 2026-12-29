@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import api from '../services/api';
+import api, { storyAPI } from '../services/api';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 type PresignResponse = {
@@ -98,6 +98,12 @@ export async function uploadImageToR2(params: {
     throw new UploadError('presign', 'Presign failed', info || (e?.message ? String(e.message) : undefined));
   }
 
+  await putFile(uri, presign);
+  return presign.publicUrl;
+}
+
+async function putFile(uri: string, presign: PresignResponse) {
+  const { contentType } = presign;
   if (Platform.OS === 'web') {
     const res = await fetch(uri);
     const blob = await res.blob();
@@ -107,7 +113,7 @@ export async function uploadImageToR2(params: {
       'put'
     );
     if (!put.ok) throw new UploadError('put', 'Upload failed', `status=${put.status}`);
-    return presign.publicUrl;
+    return;
   }
 
   // Native: avoid expo-file-system uploadAsync / FileSystemFile (can crash depending on native linkage).
@@ -130,6 +136,24 @@ export async function uploadImageToR2(params: {
     throw new UploadError('put', 'Upload failed', e?.message ? String(e.message) : 'put_failed');
   }
   if (!put.ok) throw new UploadError('put', 'Upload failed', `status=${put.status}`);
-  return presign.publicUrl;
+}
+
+const STORY_MAX_BYTES = 15 * 1024 * 1024;
+
+/** Hikâye videosunu yükler. Sunucu yalnızca 15 MB'a kadar MP4 kabul eder. */
+export async function uploadStoryVideo(asset: { uri: string; fileSize?: number; mimeType?: string }): Promise<string> {
+  if (asset.mimeType && asset.mimeType !== 'video/mp4') {
+    throw new UploadError('presign', 'Video MP4 biçiminde olmalı.');
+  }
+  if (asset.fileSize && asset.fileSize > STORY_MAX_BYTES) {
+    throw new UploadError('presign', "Video 15 MB'tan küçük olmalı. Daha kısa bir video seçin.");
+  }
+  const { data } = await storyAPI.presignVideo('video/mp4', asset.fileSize || 1_000_000);
+  try {
+    await putFile(asset.uri, data);
+  } catch {
+    throw new UploadError('put', "Video yüklenemedi. MP4 biçiminde ve 15 MB'tan küçük olduğundan emin olun.");
+  }
+  return data.publicUrl;
 }
 

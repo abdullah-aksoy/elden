@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { authAPI } from '../../src/services/api';
+import { errorMessage } from '../../src/lib/errors';
 import { colors } from '../../src/theme';
 
 export default function ResetPasswordScreen() {
@@ -35,7 +36,7 @@ export default function ResetPasswordScreen() {
     setErrorText(null);
     setDone(false);
     if (!token) {
-      setErrorText('Token eksik.');
+      setErrorText('Bağlantı eksik. E-postadaki bağlantıyı yeniden açın.');
       return;
     }
     if (!password || password.length < 6) {
@@ -51,8 +52,8 @@ export default function ResetPasswordScreen() {
       await authAPI.resetPassword(token, password);
       setDone(true);
       setTimeout(() => router.replace('/auth/login'), 700);
-    } catch {
-      setErrorText('Şifre sıfırlama başarısız. Linkin süresi dolmuş olabilir.');
+    } catch (e) {
+      setErrorText(errorMessage(e, 'Şifre sıfırlanamadı. Tekrar deneyin.'));
     } finally {
       setLoading(false);
     }

@@ -15,7 +15,7 @@
 
 ---
 
-Letgo tarzı ikinci el alım-satım deneyimi **yalnızca mobil** (iOS / Android) için tasarlanmıştır: **React Native (Expo)** istemci, **FastAPI** REST/WebSocket API ve **MongoDB**. Bu repoda **ayrı bir kullanıcı web sitesi veya yönetici web paneli yok**; ürün arayüzü mobil uygulamadır.
+Letgo tarzı ikinci el alım-satım deneyimi **yalnızca mobil** (iOS / Android) için tasarlanmıştır: **React Native (Expo)** istemci, **FastAPI** REST/WebSocket API ve **MongoDB**. Bu repoda **ayrı bir kullanıcı web sitesi veya yönetici web paneli yok**; ürün arayüzü mobil uygulamadır. (Bu tanım eski sürüm içindir; güncel sürüm aşağıda.)
 
 ## Hostinger sürümü (Node.js + MySQL)
 
@@ -28,6 +28,7 @@ Letgo tarzı ikinci el alım-satım deneyimi **yalnızca mobil** (iOS / Android)
 - **Canlı mesajlar:** WebSocket yerine SSE (`/api/events`), çünkü Hostinger web planları gelen WebSocket kabul etmez.
 - **Fotoğraf ve videolar:** sunucuda `UPLOAD_DIR` altında durur, `/media` altından sunulur.
 - **Mobil uygulama:** `EXPO_PUBLIC_BACKEND_URL=https://elden.aaksoy.com` ile yeniden derlenmeli; eski derlemeler `/ws` aradığı için canlı mesaj alamaz.
+- **Yönetici:** `ADMIN_EMAILS` içindeki hesaplar gelen şikayetleri uygulamada görür (Profil, Hesap ayarları). E-postalar doğrulanmadığı için önce o adresle hesap açılmalı, sonra değişken girilmeli.
 - **Testler:** gerçek bir MySQL/MariaDB ister. `TEST_DB_HOST`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `TEST_DB_NAME` (adı `_test` ile bitmeli, **içi silinir**) ile `npm test`.
 
 Aşağıdaki bölümler eski FastAPI + MongoDB sunucusunu anlatır.

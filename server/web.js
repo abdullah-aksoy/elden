@@ -3,7 +3,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const express = require("express");
-const { PROJECT_ROOT } = require("./config");
+const { PROJECT_ROOT, settings } = require("./config");
+const { db } = require("./db");
+const { firstImage } = require("./lib/listings");
 
 /** Expo'nun ürettiği web arayüzü (npm run build:web). */
 const WEB_DIR = path.join(PROJECT_ROOT, "web");
@@ -21,9 +23,44 @@ function dynamicPages() {
     }));
 }
 
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** WhatsApp gibi uygulamalar bağlantı önizlemesini sayfanın ilk halinden okur. */
+async function listingPage(req, res, next) {
+  const id = req.params.id.toLowerCase();
+  const listing =
+    /^[0-9a-f]{24}$/.test(id) &&
+    (await db.one("SELECT title, description, price, images FROM listings WHERE id = ? AND status = 'aktif'", [id]));
+  if (!listing) return next();
+  const html = await fs.promises.readFile(path.join(WEB_DIR, "listing", "[id].html"), "utf8").catch(() => null);
+  if (!html) return next();
+  const title = escapeHtml(`${listing.title} - ${listing.price.toLocaleString("tr-TR")} ₺ | Elden`);
+  const description = escapeHtml(listing.description.replace(/\s+/g, " ").slice(0, 200));
+  const image = firstImage(listing.images);
+  const tags = [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}">`,
+    `<meta property="og:type" content="product">`,
+    `<meta property="og:site_name" content="Elden">`,
+    `<meta property="og:title" content="${title}">`,
+    `<meta property="og:description" content="${description}">`,
+    `<meta property="og:url" content="${settings.publicUrl}/listing/${id}">`,
+    ...(image ? [`<meta property="og:image" content="${escapeHtml(image)}">`] : []),
+    `<meta name="twitter:card" content="summary_large_image">`,
+  ].join("");
+  res.set("Cache-Control", "no-cache").type("html").send(
+    html
+      .replace(/<title[^>]*>[^<]*<\/title>/g, "")
+      .replace(/<meta name="description"[^>]*>/, "")
+      .replace("<head>", () => `<head>${tags}`)
+  );
+}
+
 function webRouter() {
   const router = express.Router();
   const pages = dynamicPages();
+  router.get("/listing/:id", listingPage);
   router.use(
     express.static(WEB_DIR, {
       extensions: ["html"],

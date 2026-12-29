@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,12 @@ import {
   Modal,
   FlatList,
   TextInput,
-  ActivityIndicator,
   Pressable,
   Keyboard,
   Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { fetchProvinces, fetchDistrictsForProvince, ProvinceRow, DistrictRow } from '../services/turkiyeApi';
+import { PROVINCES, districtsOf } from '../services/turkiyeApi';
 import { useIsDesktop } from '../lib/responsive';
 import { colors } from '../theme';
 
@@ -40,91 +39,36 @@ export function ProvinceDistrictPicker({
   onDistrictChange,
   compact,
 }: Props) {
-  const [provinces, setProvinces] = useState<ProvinceRow[]>([]);
-  const [districts, setDistricts] = useState<DistrictRow[]>([]);
-  const [provinceId, setProvinceId] = useState<number | null>(null);
-  const [loadingProvinces, setLoadingProvinces] = useState(true);
-  const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [provModal, setProvModal] = useState(false);
   const [distModal, setDistModal] = useState(false);
   const [provQuery, setProvQuery] = useState('');
   const [distQuery, setDistQuery] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const p = await fetchProvinces();
-        if (!cancelled) setProvinces(p);
-      } catch {
-        if (!cancelled) setProvinces([]);
-      } finally {
-        if (!cancelled) setLoadingProvinces(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const districts = districtsOf(city);
 
-  useEffect(() => {
-    if (!city || provinces.length === 0) {
-      if (!city) setProvinceId(null);
-      return;
-    }
-    const p = provinces.find((x) => x.name === city);
-    setProvinceId(p?.id ?? null);
-  }, [city, provinces]);
-
-  useEffect(() => {
-    if (provinceId == null) {
-      setDistricts([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingDistricts(true);
-    (async () => {
-      try {
-        const d = await fetchDistrictsForProvince(provinceId);
-        if (!cancelled) setDistricts(d);
-      } catch {
-        if (!cancelled) setDistricts([]);
-      } finally {
-        if (!cancelled) setLoadingDistricts(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [provinceId]);
-
-  const selectProvince = (p: ProvinceRow) => {
-    setProvinceId(p.id);
-    onCityChange(p.name);
+  const selectProvince = (name: string) => {
+    onCityChange(name);
     onDistrictChange('');
     setProvModal(false);
     setProvQuery('');
     Keyboard.dismiss();
   };
 
-  const selectDistrict = (d: DistrictRow) => {
-    onDistrictChange(d.name);
+  const selectDistrict = (name: string) => {
+    onDistrictChange(name);
     setDistModal(false);
     setDistQuery('');
     Keyboard.dismiss();
   };
 
-  const filteredProvinces = useMemo(() => {
-    const q = norm(provQuery);
-    if (!q) return provinces;
-    return provinces.filter((p) => norm(p.name).includes(q));
-  }, [provinces, provQuery]);
-
-  const filteredDistricts = useMemo(() => {
-    const q = norm(distQuery);
-    if (!q) return districts;
-    return districts.filter((d) => norm(d.name).includes(q));
-  }, [districts, distQuery]);
+  // Aramada seçim geri alınabilsin diye listenin başında boş seçenek bulunur.
+  const search = (list: string[], query: string) => {
+    const q = norm(query);
+    if (q) return list.filter((name) => norm(name).includes(q));
+    return compact ? ['', ...list] : list;
+  };
+  const filteredProvinces = search(PROVINCES, provQuery);
+  const filteredDistricts = search(districts, distQuery);
 
   const isDesktop = useIsDesktop();
   const labelStyle = compact ? styles.labelCompact : styles.label;
@@ -141,19 +85,12 @@ export function ProvinceDistrictPicker({
               Keyboard.dismiss();
               setProvModal(true);
             }}
-            disabled={loadingProvinces}
             activeOpacity={0.7}
           >
-            {loadingProvinces ? (
-              <ActivityIndicator size="small" color={colors.brand} />
-            ) : (
-              <>
-                <Text style={[styles.selectorText, !city && styles.placeholder]} numberOfLines={1}>
-                  {city || 'İl seçin'}
+            <Text style={[styles.selectorText, !city && styles.placeholder]} numberOfLines={1}>
+                  {city || (compact ? 'Tüm Türkiye' : 'İl seçin')}
                 </Text>
                 <Ionicons name="chevron-down" size={20} color={colors.text} />
-              </>
-            )}
           </TouchableOpacity>
         </View>
         <View style={styles.field}>
@@ -162,26 +99,20 @@ export function ProvinceDistrictPicker({
             style={[
               styles.selector,
               compact && styles.selectorCompact,
-              !provinceId && styles.selectorDisabled,
+              !districts.length && styles.selectorDisabled,
             ]}
             onPress={() => {
-              if (!provinceId) return;
+              if (!districts.length) return;
               Keyboard.dismiss();
               setDistModal(true);
             }}
-            disabled={!provinceId || loadingDistricts}
+            disabled={!districts.length}
             activeOpacity={0.7}
           >
-            {loadingDistricts ? (
-              <ActivityIndicator size="small" color={colors.muted} />
-            ) : (
-              <>
-                <Text style={[styles.selectorText, !district && styles.placeholder]} numberOfLines={1}>
-                  {district || 'İlçe seçin'}
+            <Text style={[styles.selectorText, !district && styles.placeholder]} numberOfLines={1}>
+                  {district || (compact ? 'Tüm ilçeler' : 'İlçe seçin')}
                 </Text>
-                <Ionicons name="chevron-down" size={20} color={provinceId ? colors.text : colors.faint} />
-              </>
-            )}
+                <Ionicons name="chevron-down" size={20} color={districts.length ? colors.text : colors.faint} />
           </TouchableOpacity>
         </View>
       </View>
@@ -205,14 +136,14 @@ export function ProvinceDistrictPicker({
             <View style={styles.modalListWrap}>
               <FlatList
                 data={filteredProvinces}
-                keyExtractor={(item) => String(item.id)}
+                keyExtractor={(item) => item}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 style={styles.modalList}
                 contentContainerStyle={styles.modalListContent}
                 renderItem={({ item }) => (
                   <TouchableOpacity style={styles.listItem} onPress={() => selectProvince(item)}>
-                    <Text style={styles.listItemText}>{item.name}</Text>
+                    <Text style={styles.listItemText}>{item || 'Tüm Türkiye'}</Text>
                   </TouchableOpacity>
                 )}
               />
@@ -240,14 +171,14 @@ export function ProvinceDistrictPicker({
             <View style={styles.modalListWrap}>
               <FlatList
                 data={filteredDistricts}
-                keyExtractor={(item) => String(item.id)}
+                keyExtractor={(item) => item}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 style={styles.modalList}
                 contentContainerStyle={styles.modalListContent}
                 renderItem={({ item }) => (
                   <TouchableOpacity style={styles.listItem} onPress={() => selectDistrict(item)}>
-                    <Text style={styles.listItemText}>{item.name}</Text>
+                    <Text style={styles.listItemText}>{item || 'Tüm ilçeler'}</Text>
                   </TouchableOpacity>
                 )}
               />

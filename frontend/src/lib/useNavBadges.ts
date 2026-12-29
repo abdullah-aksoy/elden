@@ -9,18 +9,13 @@ import { wsClient } from '../services/ws';
 import { showInAppBanner } from '../components/InAppBanner';
 
 /**
- * Menüdeki okunmamış sayıları ve uygulama içi bildirimler. Mobilde alt menü, masaüstünde
- * üst menü kullanır; aynı anda yalnızca biri `enabled` olmalı.
+ * Menüdeki okunmamış sayıları. Mobilde alt menü, masaüstünde
+ * üst menü kullanır; aynı anda yalnızca biri `visible` olmalı. Üye olmayanda çalışmaz.
  */
-export function useNavBadges(enabled: boolean) {
-  const router = useRouter();
+export function useNavBadges(visible: boolean) {
   const { user } = useAuth();
   const userId = user?.id;
-  const pathname = usePathname();
-  const pathnameRef = useRef(pathname);
-  useEffect(() => {
-    pathnameRef.current = pathname;
-  }, [pathname]);
+  const enabled = visible && !!userId;
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [buyerSaleNotifyCount, setBuyerSaleNotifyCount] = useState(0);
   const [sellerOfferCount, setSellerOfferCount] = useState(0);
@@ -130,6 +125,30 @@ export function useNavBadges(enabled: boolean) {
     };
   }, [enabled]);
 
+  const messagesBadge =
+    enabled && unreadTotal > 0 ? (unreadTotal > 99 ? '99+' : unreadTotal) : undefined;
+
+  const profileBadge =
+    enabled && buyerSaleNotifyCount + sellerOfferCount > 0
+      ? buyerSaleNotifyCount + sellerOfferCount > 99
+        ? '99+'
+        : buyerSaleNotifyCount + sellerOfferCount
+      : undefined;
+
+  return { messagesBadge, profileBadge };
+}
+
+/** Uygulama açıkken gelen mesaj, teklif ve sorular için bildirim. Kök düzende bir kez çağrılır. */
+export function useInAppNotifications() {
+  const router = useRouter();
+  const userId = useAuth().user?.id;
+  const enabled = !!userId;
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
   useEffect(() => {
     if (!enabled) return;
     const off = wsClient.on((evt) => {
@@ -162,19 +181,15 @@ export function useNavBadges(enabled: boolean) {
           },
         });
       }
+      if (evt.type === 'question_new' || evt.type === 'purchase_update') {
+        const listingId = String((evt as any).listingId || '');
+        showInAppBanner({
+          title: evt.type === 'question_new' ? 'Yeni soru' : 'Satış',
+          body: evt.type === 'question_new' ? 'İlanınıza soru soruldu.' : String((evt as any).text || ''),
+          onPress: () => router.push(`/listing/${listingId}`),
+        });
+      }
     });
     return () => off();
   }, [enabled, router, userId]);
-
-  const messagesBadge =
-    unreadTotal > 0 ? (unreadTotal > 99 ? '99+' : unreadTotal) : undefined;
-
-  const profileBadge =
-    buyerSaleNotifyCount + sellerOfferCount > 0
-      ? buyerSaleNotifyCount + sellerOfferCount > 99
-        ? '99+'
-        : buyerSaleNotifyCount + sellerOfferCount
-      : undefined;
-
-  return { messagesBadge, profileBadge };
 }

@@ -26,11 +26,11 @@ function newKey(folder, userId, type) {
 }
 
 async function save(key, type, buffer) {
-  if (!TYPES[type].test(buffer)) throw new HttpError(400, "File content does not match its type");
+  if (!TYPES[type].test(buffer)) throw new HttpError(400, "Dosya içeriği türüyle uyuşmuyor");
   const file = path.join(settings.uploadDir, key);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, buffer, { flag: "wx" }).catch((err) => {
-    if (err.code === "EEXIST") throw new HttpError(409, "Already uploaded");
+    if (err.code === "EEXIST") throw new HttpError(409, "Dosya zaten yüklendi");
     throw err;
   });
 }
@@ -55,7 +55,7 @@ function readUploadToken(token) {
   try {
     return jwt.verify(token, settings.secretKey, { algorithms: ["HS256"], audience: "upload" });
   } catch {
-    throw new HttpError(403, "Upload link is invalid or expired");
+    throw new HttpError(403, "Yükleme bağlantısının süresi doldu, yeniden deneyin");
   }
 }
 
@@ -63,10 +63,10 @@ function readUploadToken(token) {
 async function storeImage(value, userId, field) {
   if (/^https?:\/\//i.test(value) && value.length <= 2048) return value;
   const match = /^data:(image\/[a-z]+);base64,/i.exec(value);
-  if (!match) throw invalid(field, "Invalid image format");
+  if (!match) throw invalid(field, "Fotoğraf biçimi desteklenmiyor");
   const buffer = Buffer.from(value.slice(match[0].length), "base64");
   const type = IMAGE_TYPES.find((t) => TYPES[t].test(buffer));
-  if (!type) throw invalid(field, "Invalid image format");
+  if (!type) throw invalid(field, "Fotoğraf biçimi desteklenmiyor");
   const key = newKey("uploads", userId, type);
   await save(key, type, buffer);
   return MEDIA_PREFIX + key;
@@ -78,4 +78,12 @@ async function removeByUrl(url) {
   if (file.startsWith(settings.uploadDir + path.sep)) await fs.rm(file, { force: true });
 }
 
-module.exports = { IMAGE_TYPES, save, createUpload, readUploadToken, storeImage, removeByUrl };
+/** Silinen hesabın yüklediği bütün dosyaları kaldırır. */
+async function removeUserFiles(userId) {
+  for (const folder of ["uploads", "stories"]) {
+    await fs.rm(path.join(settings.uploadDir, folder, userId), { recursive: true, force: true });
+  }
+}
+
+module.exports = {
+  removeUserFiles, IMAGE_TYPES, save, createUpload, readUploadToken, storeImage, removeByUrl };

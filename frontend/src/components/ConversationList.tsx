@@ -173,10 +173,10 @@ export function ConversationList({ onOpen, onDeleted, activeKey }: Props) {
     };
 
     if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm('Bu sohbeti silmek istiyor musunuz?')) void run();
+      if (typeof window !== 'undefined' && window.confirm('Sohbet karşı taraftan da silinir. Devam edilsin mi?')) void run();
       return;
     }
-    Alert.alert('Sohbeti sil', 'Bu sohbeti silmek istiyor musunuz?', [
+    Alert.alert('Sohbeti sil', 'Sohbet karşı taraftan da silinir. Devam edilsin mi?', [
       { text: 'İptal', style: 'cancel' },
       { text: 'Sil', style: 'destructive', onPress: () => void run() },
     ]);

@@ -99,7 +99,9 @@ test("şifre sıfırlama tek kullanımlık", async () => {
   const json = { token: "jeton", newPassword: "yenisifre" };
   await t.call("POST", "/auth/reset-password", { json });
   await t.call("POST", "/auth/reset-password", { json, status: 400 });
-  await t.call("POST", "/auth/login", { json: { email: "alici@example.com", password: "yenisifre" } });
+  await t.call("GET", "/auth/me", { user: alici, status: 401 });
+  const login = { email: "alici@example.com", password: "yenisifre" };
+  alici.token = (await t.call("POST", "/auth/login", { json: login })).token;
 });
 
 test("dosya yükleme", async () => {
@@ -290,5 +292,147 @@ test("web sayfaları", async () => {
   assert.equal((await get("/olmayan-sayfa")).status, 404);
   assert.match(await (await get("/payment/success")).text(), /elden-payment/);
   assert.deepEqual(await (await get("/.well-known/assetlinks.json")).json(), []);
-  assert.equal((await t.call("GET", "/yok", { status: 404 })).detail, "Not Found");
+  assert.equal((await t.call("GET", "/yok", { status: 404 })).detail, "Bulunamadı");
+});
+
+test("üye olmadan gezilir, kişisel uçlar kapalı kalır", async () => {
+  const id = await ilan({ title: 'Masa "meşe" <b>' });
+  const list = await t.call("GET", "/listings");
+  assert.ok(list.some((l) => l.id === id));
+  const one = await t.call("GET", `/listings/${id}`);
+  assert.deepEqual(one.location, { city: "İzmir", district: "Bornova" });
+  assert.equal((await t.call("GET", `/listings/${id}`, { user: satici })).location.lat, 38.46);
+  await t.call("GET", `/listings/${id}/questions`);
+  await t.call("GET", "/stories");
+  for (const url of ["/listings/my/listings", "/listings/my/favorites", `/listings/${id}/my-purchase`, "/purchases/seller/pending", "/listings/nearby?lat=1&lng=1"]) {
+    await t.call("GET", url, { status: 401 });
+  }
+  await t.call("POST", `/listings/${id}/favorite`, { status: 401 });
+  await t.call("POST", "/questions", { json: { listingId: id, text: "soru" }, status: 401 });
+  const html = await (await fetch(`${t.base}/listing/${id}`)).text();
+  assert.match(html, /og:title" content="Masa &#34;meşe&#34; &#60;b&#62; - 1.500,5 ₺ \| Elden"/);
+  assert.equal(html.match(/<title/g).length, 1);
+});
+
+test("satıcı süzgeci, sıralama ve görüntülenme", async () => {
+  const seller = await t.signUp("magaza");
+  const ids = [];
+  for (const price of [30, 10, 20]) {
+    const { id } = await t.call("POST", "/listings", {
+      user: seller,
+      json: { title: "Vazo", description: "x", price, category: "Diğer", condition: "yeni" },
+    });
+    ids.push(id);
+  }
+  const prices = async (sort) =>
+    (await t.call("GET", `/listings?seller=${seller.id}&sort=${sort}`)).map((l) => l.price);
+  assert.deepEqual(await prices("new"), [20, 10, 30]);
+  assert.deepEqual(await prices("price_asc"), [10, 20, 30]);
+  assert.deepEqual(await prices("price_desc"), [30, 20, 10]);
+  await t.call("GET", "/listings?sort=x", { status: 422 });
+  assert.equal((await t.call("GET", `/listings/${ids[0]}`, { user: seller })).views, 0);
+  assert.equal((await t.call("GET", `/listings/${ids[0]}`)).views, 1);
+  // Bekleyen talep, ilan silinince kapanır.
+  await t.call("POST", `/listings/${ids[0]}/purchase-request`, { user: alici });
+  await t.call("DELETE", `/listings/${ids[0]}`, { user: seller });
+  assert.deepEqual(await t.call("GET", "/purchases/seller/pending", { user: seller }), []);
+});
+
+test("kategori paketi yalnızca kendi kategorisinde üste çıkar", async () => {
+  const id = await ilan();
+  await t.db.run("DELETE FROM promotions");
+  await t.db.run("INSERT INTO promotions SET ?", [
+    {
+      id: "b".repeat(24), listing_id: id, seller_id: satici.id, package_id: "boost_1h_category",
+      scope: "category", status: "active", merchant_oid: "promo2", amount_kurus: 9900,
+      ends_at: new Date(Date.now() + 60_000),
+    },
+  ]);
+  const newer = await ilan();
+  const first = async (q) => (await t.call("GET", `/listings${q}`))[0].id;
+  assert.equal(await first(""), newer);
+  assert.equal(await first(`?category=${encodeURIComponent("Spor & Outdoor")}`), id);
+});
+
+test("engelleme ve sohbet kuralları", async () => {
+  const id = await ilan();
+  const [a, b] = [await t.signUp("engelci"), await t.signUp("merakli")];
+  const send = (from, to, status) =>
+    t.call("POST", "/messages", { user: from, json: { listingId: id, receiverId: to.id, text: "selam" }, status });
+  await send(a, b, 400);
+  await send(a, satici);
+  const info = () => t.call("GET", `/messages/${id}/${satici.id}/info`, { user: a });
+  assert.deepEqual([(await info()).listingTitle, (await info()).isBlocked], ["Kırmızı Bisiklet", false]);
+
+  await t.call("POST", `/users/${satici.id}/block`, { user: a });
+  await t.call("POST", `/users/${a.id}/block`, { user: a, status: 400 });
+  await send(a, satici, 403);
+  await send(satici, a, 403);
+  await t.call("POST", `/listings/${id}/purchase-request`, { user: a, status: 403 });
+  assert.equal((await info()).isBlocked, true);
+  assert.equal((await t.call("GET", `/users/${satici.id}`, { user: a })).isBlocked, true);
+  assert.deepEqual((await t.call("GET", "/users/blocked", { user: a })).map((u) => u.id), [satici.id]);
+  assert.ok(!(await t.call("GET", "/listings", { user: a })).some((l) => l.sellerId === satici.id));
+  await t.call("DELETE", `/users/${satici.id}/block`, { user: a });
+
+  // İlan kaldırılsa da yazışanlar sohbeti okuyabilir, başkası göremez.
+  const s = await live(satici);
+  const sent = await send(a, satici);
+  await t.call("DELETE", `/listings/${id}`, { user: satici });
+  assert.equal((await info()).listingStatus, "kaldırıldı");
+  await t.call("GET", `/messages/${id}/${satici.id}/info`, { user: b, status: 404 });
+  await t.call("DELETE", `/messages/${sent.id}`, { user: a });
+  assert.equal((await s.until("message_deleted")).messageId, sent.id);
+});
+
+test("şifre değişince eski oturum kapanır, hesap silinince verisi gider", async () => {
+  const user = await t.signUp("gidici");
+  const login = (password, status) =>
+    t.call("POST", "/auth/login", { json: { email: "gidici@example.com", password }, status });
+  await t.call("POST", "/auth/change-password", {
+    user, json: { currentPassword: "yanlis", newPassword: "yenisifre" }, status: 400,
+  });
+  const { token } = await t.call("POST", "/auth/change-password", {
+    user, json: { currentPassword: "secret1", newPassword: "yenisifre" },
+  });
+  await t.call("GET", "/auth/me", { user, status: 401 });
+  user.token = token;
+  await t.call("GET", "/auth/me", { user });
+  await login("secret1", 401);
+  const { avatar } = await t.call("PUT", "/users/profile", {
+    user, json: { avatar: `data:image/png;base64,${PNG}` },
+  });
+  await t.db.run("INSERT INTO ratings SET ?", [
+    { id: "c".repeat(24), user_id: alici.id, reviewer_id: user.id, rating: 1 },
+  ]);
+  await t.db.run("UPDATE users SET rating_average = 1, rating_count = 1 WHERE id = ?", [alici.id]);
+  await t.call("POST", "/auth/delete-account", { user, json: { password: "x" }, status: 400 });
+  await t.call("POST", "/auth/delete-account", { user, json: { password: "yenisifre" } });
+  await login("yenisifre", 401);
+  assert.equal((await fetch(avatar)).status, 404);
+  assert.deepEqual((await t.call("GET", `/users/${alici.id}`)).rating, { average: 0, count: 0 });
+});
+
+test("alışveriş yapmadan puan verilemez, şikâyeti yönetici sonuçlandırır", async () => {
+  await t.call("POST", "/ratings", { user: alici, json: { userId: satici.id, rating: 1 }, status: 400 });
+  const id = await ilan();
+  const json = { listingId: id, reason: "Dolandırıcılık" };
+  await t.call("POST", "/reports", { user: alici, json });
+  await t.call("POST", "/reports", { user: alici, json, status: 400 });
+  await t.call("GET", "/admin/reports", { status: 401 });
+  await t.call("GET", "/admin/reports", { user: alici, status: 403 });
+  const admin = await t.signUp("yonetici");
+  assert.equal(admin.isAdmin, true);
+  assert.equal(alici.isAdmin, false);
+  const report = (await t.call("GET", "/admin/reports", { user: admin })).find((r) => r.listingId === id);
+  assert.equal(report.reason, "Dolandırıcılık");
+  await t.call("POST", `/admin/reports/${report.id}/resolve`, { user: admin, json: { action: "remove" } });
+  await t.call("GET", `/listings/${id}`, { status: 404 });
+  assert.ok(!(await t.call("GET", "/admin/reports", { user: admin })).some((r) => r.listingId === id));
+});
+
+test("eski veritabanına sütun eklenir", async () => {
+  await t.db.run("ALTER TABLE users DROP COLUMN token_version");
+  await require("../db").migrate();
+  await t.call("GET", "/auth/me", { user: satici });
 });

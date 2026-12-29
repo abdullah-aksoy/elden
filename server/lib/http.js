@@ -10,10 +10,34 @@ class HttpError extends Error {
   }
 }
 
+/** Hata metinlerinde görünen alan adları. */
+const LABELS = {
+  title: "Başlık",
+  description: "Açıklama",
+  price: "Fiyat",
+  category: "Kategori",
+  condition: "Ürün durumu",
+  name: "Ad",
+  email: "E-posta",
+  phone: "Telefon",
+  password: "Şifre",
+  currentPassword: "Mevcut şifre",
+  newPassword: "Yeni şifre",
+  text: "Metin",
+  comment: "Yorum",
+  reason: "Neden",
+  rating: "Puan",
+  images: "Fotoğraflar",
+  image: "Fotoğraf",
+  avatar: "Profil fotoğrafı",
+  sizeBytes: "Dosya boyutu",
+};
+const label = (field) => LABELS[field] ?? field;
+
 const invalid = (field, msg) =>
   new HttpError(422, [{ type: "value_error", loc: ["request", field], msg }]);
 
-/** Girdi alanlarını okur; hatalı değerde FastAPI ile aynı biçimde 422 döner. */
+/** Girdi alanlarını okur; hatalı değerde kullanıcıya gösterilebilir metinle 422 döner. */
 class Reader {
   constructor(source) {
     this.source = source && typeof source === "object" ? source : {};
@@ -22,25 +46,25 @@ class Reader {
   str(name, { required = false, min = 0, max = Infinity, fallback = null } = {}) {
     const v = this.source[name];
     if (v === undefined || v === null) {
-      if (required) throw invalid(name, "Field required");
+      if (required) throw invalid(name, `${label(name)} gerekli`);
       return fallback;
     }
-    if (typeof v !== "string") throw invalid(name, "Input should be a valid string");
+    if (typeof v !== "string") throw invalid(name, `${label(name)} geçersiz`);
     const s = v.trim();
-    if (s.length < min) throw invalid(name, `String should have at least ${min} character(s)`);
-    if (s.length > max) throw invalid(name, `String should have at most ${max} character(s)`);
+    if (s.length < min) throw invalid(name, `${label(name)} en az ${min} karakter olmalı`);
+    if (s.length > max) throw invalid(name, `${label(name)} en fazla ${max} karakter olabilir`);
     return s;
   }
 
   num(name, { required = false, min = -Infinity, max = Infinity, fallback = null } = {}) {
     const v = this.source[name];
     if (v === undefined || v === null || v === "") {
-      if (required) throw invalid(name, "Field required");
+      if (required) throw invalid(name, `${label(name)} gerekli`);
       return fallback;
     }
     const n = typeof v === "boolean" ? NaN : Number(v);
-    if (!Number.isFinite(n)) throw invalid(name, "Input should be a valid number");
-    if (n < min || n > max) throw invalid(name, `Input should be between ${min} and ${max}`);
+    if (!Number.isFinite(n)) throw invalid(name, `${label(name)} sayı olmalı`);
+    if (n < min || n > max) throw invalid(name, `${label(name)} izin verilen aralıkta değil`);
     return n;
   }
 
@@ -49,16 +73,16 @@ class Reader {
     const v = this.source[name];
     if (v === undefined || v === null) return null;
     if (typeof v !== "object" || Array.isArray(v) || JSON.stringify(v).length > 4000) {
-      throw invalid(name, "Input should be a valid object");
+      throw invalid(name, `${label(name)} geçersiz`);
     }
     return v;
   }
 
   password(name) {
     const v = this.source[name];
-    if (typeof v !== "string") throw invalid(name, "Field required");
+    if (typeof v !== "string") throw invalid(name, `${label(name)} gerekli`);
     if (v.length < 6 || v.length > 200) {
-      throw invalid(name, "String should have between 6 and 200 characters");
+      throw invalid(name, `${label(name)} 6 ile 200 karakter arasında olmalı`);
     }
     return v;
   }
@@ -66,7 +90,7 @@ class Reader {
   email(name) {
     const v = this.str(name, { required: true, max: 254 });
     if (!/^[^\s@<>"',;:()[\]\\]+@[^\s@.]+(\.[^\s@.]+)+$/.test(v)) {
-      throw invalid(name, "value is not a valid email address");
+      throw invalid(name, "Geçerli bir e-posta adresi girin");
     }
     return v.toLowerCase();
   }
@@ -77,7 +101,7 @@ const query = (req) => new Reader(req.query);
 
 /** MongoDB döneminden kalan 24 haneli kimlik biçimi; mobil uygulama bunu bekliyor. */
 const newId = () => crypto.randomBytes(12).toString("hex");
-function checkId(value, detail = "Invalid ID") {
+function checkId(value, detail = "Geçersiz bağlantı") {
   if (typeof value !== "string" || !/^[0-9a-f]{24}$/i.test(value)) throw new HttpError(400, detail);
   return value.toLowerCase();
 }
@@ -99,7 +123,7 @@ function rateLimit(max, windowMs = 60_000) {
     const ip = clientIp(req);
     const now = Date.now();
     const recent = (hits.get(ip) ?? []).filter((t) => t > now - windowMs);
-    if (recent.length >= max) throw new HttpError(429, "Too many requests");
+    if (recent.length >= max) throw new HttpError(429, "Çok fazla deneme yaptınız, bir dakika sonra tekrar deneyin");
     hits.set(ip, [...recent, now]);
     next();
   };

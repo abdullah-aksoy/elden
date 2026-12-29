@@ -18,6 +18,9 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { userAPI, listingAPI, ratingAPI } from '../../src/services/api';
+import { confirmAction } from '../../src/lib/confirm';
+import { errorMessage } from '../../src/lib/errors';
+import { useRequireLogin } from '../../src/lib/useRequireLogin';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { User, Listing, Rating } from '../../src/types';
 import { ListingCard } from '../../src/components/ListingCard';
@@ -27,6 +30,8 @@ import { colors } from '../../src/theme';
 /** Masaüstünde profil sütunu ve sağındaki içerikle arasındaki boşluk. */
 const SIDEBAR_WIDTH = 280;
 const SIDEBAR_GAP = 24;
+const SELLER_PAGE = 50;
+const SELLER_LISTINGS_MAX = 300;
 
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -43,6 +48,7 @@ export default function UserProfileScreen() {
   const isDesktop = useIsDesktop();
   const { columns, gap, cardWidth } = useListingGrid(isDesktop ? SIDEBAR_WIDTH + SIDEBAR_GAP + 34 : 0);
   const { user: authUser } = useAuth();
+  const requireLogin = useRequireLogin();
 
   const fetchUserData = useCallback(async () => {
     if (!id) return;
@@ -62,10 +68,13 @@ export default function UserProfileScreen() {
           (listing: Listing) => listing.status !== 'kaldırıldı'
         );
       } else {
-        const listingsRes = await listingAPI.getAll();
-        userListings = listingsRes.data.filter(
-          (listing: Listing) => listing.sellerId === userId && listing.status === 'aktif'
-        );
+        userListings = [];
+        // Satıcının bütün ilanları gelsin diye sayfa sayfa okunur.
+        for (let skip = 0; skip < SELLER_LISTINGS_MAX; skip += SELLER_PAGE) {
+          const { data } = await listingAPI.getAll({ seller: userId, limit: SELLER_PAGE, skip });
+          userListings.push(...data);
+          if (data.length < SELLER_PAGE) break;
+        }
       }
       setListings(userListings);
     } catch (error) {
@@ -98,7 +107,28 @@ export default function UserProfileScreen() {
     };
   }, [replyModalRatingId]);
 
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'));
+
+  const toggleBlock = () => {
+    if (!user || !requireLogin()) return;
+    const run = async () => {
+      try {
+        await (user.isBlocked ? userAPI.unblock(user.id) : userAPI.block(user.id));
+        setUser({ ...user, isBlocked: !user.isBlocked });
+      } catch (e) {
+        Alert.alert('Hata', errorMessage(e, 'İşlem yapılamadı.'));
+      }
+    };
+    if (user.isBlocked) return void run();
+    confirmAction('Kullanıcıyı engelle', `${user.name} size yazamaz ve ilanlarını listelerde görmezsiniz.`, {
+      text: 'Engelle',
+      destructive: true,
+      onPress: () => void run(),
+    });
+  };
+
   const handleFavorite = async (listingId: string, isFavorited: boolean) => {
+    if (!requireLogin()) return;
     try {
       if (isFavorited) {
         await listingAPI.removeFavorite(listingId);
@@ -126,7 +156,14 @@ export default function UserProfileScreen() {
   }
 
   if (!user) {
-    return null;
+    return (
+      <View style={styles.centerContainer}>
+        <Text style={styles.emptyText}>Kullanıcı bulunamadı</Text>
+        <TouchableOpacity style={styles.blockButton} onPress={goBack}>
+          <Text style={styles.blockText}>Geri dön</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   const isOwnProfile = !!authUser?.id && authUser.id === user.id;
@@ -159,7 +196,7 @@ export default function UserProfileScreen() {
   return (
     <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]}>
       <View style={[styles.header, isDesktop && styles.headerDesktop]}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={goBack}>
           <Ionicons name="arrow-back" size={24} color={colors.ink} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Kullanıcı Profili</Text>
@@ -197,7 +234,11 @@ export default function UserProfileScreen() {
             </View>
           </View>
         </View>
-
+        {isOwnProfile ? null : (
+          <TouchableOpacity style={styles.blockButton} onPress={toggleBlock}>
+            <Text style={styles.blockText}>{user.isBlocked ? 'Engeli kaldır' : 'Kullanıcıyı engelle'}</Text>
+          </TouchableOpacity>
+        )}
         </View>
 
         <View style={isDesktop && styles.desktopMain}>
@@ -370,6 +411,8 @@ export default function UserProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  blockButton: { minHeight: 44, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  blockText: { fontSize: 14, fontWeight: '600', color: colors.text },
   container: {
     flex: 1,
     backgroundColor: colors.surface,

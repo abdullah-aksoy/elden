@@ -6,7 +6,7 @@ const { settings } = require("../config");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
 const { HttpError, body, clientIp, newId } = require("../lib/http");
-const { findOwnListing } = require("../lib/listings");
+const { findOwnListing, isActive } = require("../lib/listings");
 
 /** PayTR iframe ödemesi ile ilan öne çıkarma. */
 const router = Router();
@@ -25,8 +25,8 @@ const sign = (text) =>
   crypto.createHmac("sha256", paytr.merchantKey).update(text + paytr.merchantSalt).digest("base64");
 
 function requireConfig() {
-  if (!paytr.merchantId || !paytr.merchantKey || !paytr.merchantSalt) {
-    throw new HttpError(500, "PayTR is not configured");
+  if (!isConfigured()) {
+    throw new HttpError(500, "Ödeme sistemi henüz açılmadı");
   }
 }
 
@@ -48,11 +48,22 @@ async function activate(promo, paymentStatus) {
   );
 }
 
+const isConfigured = () => Boolean(paytr.merchantId && paytr.merchantKey && paytr.merchantSalt);
+
+/** Arayüz paketleri ve fiyatları buradan gösterir; ödeme ayarlı değilse düğmeyi gizler. */
+router.get("/packages", (_req, res) => {
+  res.json({
+    enabled: isConfigured(),
+    packages: Object.entries(PACKAGES).map(([id, p]) => ({ id, ...p })),
+  });
+});
+
 router.post("/token", requireUser, async (req, res) => {
   const input = body(req);
   const packageId = input.str("packageId", { required: true });
-  if (!Object.hasOwn(PACKAGES, packageId)) throw new HttpError(400, "Invalid package");
-  const listing = await findOwnListing(input.source.listingId, req.user, "Invalid ID");
+  if (!Object.hasOwn(PACKAGES, packageId)) throw new HttpError(400, "Geçersiz paket");
+  const listing = await findOwnListing(input.source.listingId, req.user, "Geçersiz bağlantı");
+  if (!isActive(listing)) throw new HttpError(409, "İlan artık satışta değil");
   requireConfig();
 
   const { amountKurus, scope } = PACKAGES[packageId];
@@ -108,13 +119,13 @@ router.post("/token", requireUser, async (req, res) => {
   } catch (err) {
     console.warn("PayTR token isteği başarısız:", err.message);
     await fail(oid, "invalid response");
-    throw new HttpError(502, "PayTR invalid response");
+    throw new HttpError(502, "Ödeme sistemine ulaşılamadı, tekrar deneyin");
   }
   if (data?.status !== "success") {
     const reason = String(data?.reason ?? data?.err_msg ?? "").trim();
     console.warn(`PayTR token reddedildi oid=${oid} neden=${reason}`);
     await fail(oid, reason);
-    throw new HttpError(400, (reason ? `PayTR: ${reason}` : "PayTR token failed").slice(0, 280));
+    throw new HttpError(400, (reason ? `PayTR: ${reason}` : "Ödeme başlatılamadı").slice(0, 280));
   }
   res.json({ iframeToken: data.token, merchantOid: oid, amountKurus });
 });
@@ -136,7 +147,7 @@ router.post("/notify", async (req, res) => {
     throw new HttpError(400, "Invalid hash");
   }
   const promo = await db.one("SELECT * FROM promotions WHERE merchant_oid = ?", [oid]);
-  if (!promo) throw new HttpError(404, "Promotion not found");
+  if (!promo) throw new HttpError(404, "Öne çıkarma kaydı bulunamadı");
   if (status === "success") await activate(promo, "success");
   else if (promo.status === "pending") await fail(oid, status);
   // PayTR düz metin "OK" görmezse bildirimi tekrarlar.
@@ -146,14 +157,14 @@ router.post("/notify", async (req, res) => {
 /** Yalnızca test modunda: bildirim gelmezse arayüz başarı sayfasından sonra bunu çağırır. */
 router.post("/promo/confirm", requireUser, async (req, res) => {
   if (paytr.testMode === "0") {
-    throw new HttpError(403, "Promo confirm only when PayTR test mode is on");
+    throw new HttpError(403, "Bu işlem yalnızca test modunda yapılabilir");
   }
   const oid = body(req).str("merchantOid", { required: true, min: 8, max: 120 });
   const promo = await db.one("SELECT * FROM promotions WHERE merchant_oid = ?", [oid]);
-  if (!promo) throw new HttpError(404, "Promotion not found");
-  if (promo.seller_id !== req.user.id) throw new HttpError(403, "Not authorized");
+  if (!promo) throw new HttpError(404, "Öne çıkarma kaydı bulunamadı");
+  if (promo.seller_id !== req.user.id) throw new HttpError(403, "Bu işlem için yetkiniz yok");
   if (promo.status === "active") return res.json({ ok: true, alreadyActive: true });
-  if (promo.status !== "pending") throw new HttpError(400, "Promotion payment failed");
+  if (promo.status !== "pending") throw new HttpError(400, "Ödeme başarısız oldu");
   await activate(promo, "success_test_client");
   res.json({ ok: true });
 });

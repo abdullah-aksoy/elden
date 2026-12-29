@@ -3,22 +3,22 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
-const { HttpError, body, newId } = require("../lib/http");
-const { firstImage, findOwnListing } = require("../lib/listings");
+const { HttpError, body, newId, rateLimit } = require("../lib/http");
+const { firstImage, findOwnListing, isActive } = require("../lib/listings");
 const { removeByUrl } = require("../lib/storage");
 
 const router = Router();
-router.use(requireUser);
 
 const DAY_MS = 86_400_000;
 const isUrl = (value) => /^https?:\/\//i.test(value) && value.length <= 2048;
 
-router.post("/", async (req, res) => {
+router.post("/", rateLimit(10), requireUser, async (req, res) => {
   const input = body(req);
   const videoUrl = input.str("videoUrl", { required: true });
   const thumbUrl = input.str("thumbUrl") || null;
-  const listing = await findOwnListing(input.source.listingId, req.user, "Invalid ID");
-  if (!isUrl(videoUrl) || (thumbUrl && !isUrl(thumbUrl))) throw new HttpError(400, "Invalid url");
+  const listing = await findOwnListing(input.source.listingId, req.user, "Geçersiz bağlantı");
+  if (!isActive(listing)) throw new HttpError(409, "İlan artık satışta değil");
+  if (!isUrl(videoUrl) || (thumbUrl && !isUrl(thumbUrl))) throw new HttpError(400, "Geçersiz adres");
   const story = {
     id: newId(),
     listing_id: listing.id,
@@ -34,7 +34,7 @@ router.post("/", async (req, res) => {
 router.get("/", async (_req, res) => {
   const rows = await db.all(
     `SELECT s.*, l.title, l.images FROM stories s JOIN listings l ON l.id = s.listing_id
-     WHERE s.expires_at > ? ORDER BY s.created_at DESC, s.id LIMIT 50`,
+     WHERE s.expires_at > ? AND l.status = 'aktif' ORDER BY s.created_at DESC, s.id LIMIT 50`,
     [new Date()]
   );
   res.json(

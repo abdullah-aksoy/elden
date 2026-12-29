@@ -7,8 +7,9 @@ export const PAGE_MAX_WIDTH = 1240;
 export const PAGE_PADDING = 24;
 /** Masaüstünde beyaz kartların durduğu sayfa zemini. */
 export const PAGE_BACKGROUND = '#f7f7f8';
-/** Masaüstü ızgarası daha çok ilan gösterir (sunucunun izin verdiği en fazla sayı). */
+/** Bir seferde yüklenen ilan sayısı; masaüstünde sunucunun izin verdiği en fazla sayı. */
 export const DESKTOP_LISTING_LIMIT = 50;
+export const MOBILE_LISTING_LIMIT = 20;
 /** Masaüstünde form sayfalarının genişliği. */
 export const FORM_MAX_WIDTH = 760;
 /** ScrollView kaydırma çubuğunun kapladığı yer. */

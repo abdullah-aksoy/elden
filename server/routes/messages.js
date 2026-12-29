@@ -3,6 +3,7 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
+const { assertNotBlocked, hasBlocked } = require("../lib/blocks");
 const { notify } = require("../lib/events");
 const { HttpError, body, checkId, newId, rateLimit } = require("../lib/http");
 const { firstImage } = require("../lib/listings");
@@ -33,12 +34,17 @@ router.post("/", rateLimit(60), async (req, res) => {
   const listingId = checkId(input.source.listingId);
   const receiverId = checkId(input.source.receiverId);
   const target = await db.one(
-    `SELECT (SELECT COUNT(*) FROM listings WHERE id = ?) AS listing,
+    `SELECT (SELECT seller_id FROM listings WHERE id = ?) AS seller,
             (SELECT COUNT(*) FROM users WHERE id = ?) AS receiver`,
     [listingId, receiverId]
   );
-  if (!target.listing) throw new HttpError(404, "Listing not found");
-  if (!target.receiver) throw new HttpError(404, "User not found");
+  if (!target.seller) throw new HttpError(404, "İlan bulunamadı");
+  if (!target.receiver) throw new HttpError(404, "Kullanıcı bulunamadı");
+  // Sohbet her zaman ilanın satıcısı ile bir alıcı arasındadır.
+  if (receiverId === req.user.id || ![receiverId, req.user.id].includes(target.seller)) {
+    throw new HttpError(400, "Bu ilan için yalnızca satıcıyla mesajlaşabilirsiniz");
+  }
+  await assertNotBlocked(req.user.id, receiverId);
 
   const id = newId();
   await db.run("INSERT INTO messages SET ?", [
@@ -135,6 +141,30 @@ router.post("/read", async (req, res) => {
   res.json({ ok: true });
 });
 
+/** Sohbet başlığı. İlan satılmış ya da kaldırılmış olsa da eski yazışma okunabilsin diye ayrı uçtur. */
+router.get("/:listingId/:otherId/info", async (req, res) => {
+  const me = req.user.id;
+  const listingId = checkId(req.params.listingId);
+  const other = checkId(req.params.otherId);
+  const row = await db.one(
+    `SELECT l.title, l.price, l.images, l.seller_id, l.status, u.name, u.avatar,
+            EXISTS (SELECT 1 FROM messages WHERE listing_id = l.id AND ${between}) AS talked
+     FROM listings l JOIN users u ON u.id = ? WHERE l.id = ?`,
+    [me, other, other, me, other, listingId]
+  );
+  if (!row || (row.status !== "aktif" && !row.talked)) throw new HttpError(404, "Sohbet bulunamadı");
+  res.json({
+    listingTitle: row.title,
+    listingPrice: row.price,
+    listingImage: firstImage(row.images),
+    listingStatus: row.status,
+    sellerId: row.seller_id,
+    otherUserName: row.name,
+    otherUserAvatar: row.avatar,
+    isBlocked: await hasBlocked(me, other),
+  });
+});
+
 router.get("/:listingId/:otherId", async (req, res) => {
   const me = req.user.id;
   const listingId = checkId(req.params.listingId);
@@ -148,13 +178,18 @@ router.get("/:listingId/:otherId", async (req, res) => {
 });
 
 router.delete("/:id", async (req, res) => {
-  const id = checkId(req.params.id, "Invalid message ID");
-  const message = await db.one("SELECT sender_id, receiver_id FROM messages WHERE id = ?", [id]);
+  const id = checkId(req.params.id, "Geçersiz bağlantı");
+  const message = await db.one("SELECT listing_id, sender_id, receiver_id FROM messages WHERE id = ?", [id]);
   if (!message) throw new HttpError(404, "Mesaj bulunamadı");
   if (message.sender_id !== req.user.id) {
     throw new HttpError(403, "Yalnızca kendi mesajınızı silebilirsiniz");
   }
   await db.run("DELETE FROM messages WHERE id = ?", [id]);
+  notify([message.sender_id, message.receiver_id], {
+    type: "message_deleted",
+    messageId: id,
+    listingId: message.listing_id,
+  });
   refresh(message.sender_id, message.receiver_id);
   res.json({ message: "Mesaj silindi" });
 });
