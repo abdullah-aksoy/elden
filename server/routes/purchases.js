@@ -134,7 +134,7 @@ router.post("/listings/:id/purchase-request", requireUser, async (req, res) => {
   notify(listing.seller_id, { type: "seller_offer_new", listingId: listing.id, requestId: id });
   push(
     listing.seller_id,
-    "Yeni teklif",
+    "Satın alma isteği",
     `${req.user.name.slice(0, 40)}: ${listing.title.slice(0, 90)}`,
     { type: "seller_offer", listingId: listing.id, requestId: id, buyerId: req.user.id }
   );

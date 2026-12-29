@@ -114,6 +114,8 @@ export interface PendingPurchaseRequest {
   listingTitle: string;
   buyerId: string;
   buyerName: string;
+  /** Pazarlıkta anlaşılan fiyat. */
+  agreedPrice: number | null;
   status: string;
   createdAt: string;
 }
@@ -126,6 +128,7 @@ export interface BuyerSaleNotification {
   listingImage?: string;
   sellerId: string;
   sellerName: string;
+  agreedPrice: number | null;
   createdAt: string;
 }
 
@@ -136,6 +139,7 @@ export interface BuyerPurchaseHistoryItem {
   listingImage?: string;
   sellerId: string;
   sellerName: string;
+  agreedPrice: number | null;
   confirmedAt: string;
 }
 
@@ -168,5 +172,43 @@ export interface AdminReport {
   reporterName: string;
   reason: string;
   description: string | null;
+  createdAt: string;
+}
+
+/** Fiyat pazarlığında bir alıcıyla gelinen son nokta. */
+export interface Offer {
+  id: string;
+  listingId: string;
+  buyerId: string;
+  buyerName: string;
+  buyerAvatar: string | null;
+  price: number;
+  offeredBy: 'buyer' | 'seller';
+  status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'countered' | 'cancelled';
+  createdAt: string;
+}
+
+/** Bir ilçedeki ilan sayısı; kesin konum içermez. */
+export interface MapArea {
+  city: string | null;
+  district: string | null;
+  count: number;
+}
+
+export interface SavedSearch {
+  id: string;
+  label: string;
+  filters: Record<string, string | number>;
+  createdAt: string;
+}
+
+export interface AppNotification {
+  id: string;
+  type: 'search_match' | 'price_drop';
+  listingId: string;
+  listingImage: string | null;
+  title: string;
+  body: string;
+  isRead: boolean;
   createdAt: string;
 }

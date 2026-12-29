@@ -15,7 +15,7 @@ const SECTIONS: PolicySection[] = [
         'Kimlik ve iletişim: ad, e-posta, isteğe bağlı telefon numarası.',
         'Görsel: profil fotoğrafı, ilan fotoğrafları ve hikâye videoları.',
         'Konum: seçtiğiniz il ve ilçe, izin verirseniz cihaz konumu.',
-        'İşlem: ilanlar, mesajlar, sorular, satın alma talepleri, değerlendirmeler, favoriler ve şikâyetler.',
+        'İşlem: ilanlar, mesajlar, sorular, fiyat teklifleri, satın alma talepleri, kayıtlı aramalar, değerlendirmeler, favoriler ve şikâyetler.',
         'İşlem güvenliği: IP adresi, oturum bilgisi, şifrenin özeti ve bildirim anahtarı.',
       ],
     ],

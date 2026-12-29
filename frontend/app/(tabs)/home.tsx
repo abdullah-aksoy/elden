@@ -16,6 +16,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useTabContentBottomPadding } from '../../src/lib/tabBarInsets';
 import { Ionicons } from '@expo/vector-icons';
 import { storyAPI } from '../../src/services/api';
+import { NotificationBell } from '../../src/components/NotificationBell';
 import { ListingCard } from '../../src/components/ListingCard';
 import { Listing } from '../../src/types';
 import {
@@ -151,6 +152,7 @@ export default function HomeScreen() {
               Ne arıyorsunuz?
             </Text>
           </TouchableOpacity>
+          <NotificationBell />
         </View>
       )}
 

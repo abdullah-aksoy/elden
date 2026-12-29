@@ -173,12 +173,19 @@ export function useInAppNotifications() {
       if (evt.type === 'seller_offer_new') {
         const listingId = String((evt as any).listingId || '');
         showInAppBanner({
-          title: 'Yeni teklif',
-          body: 'Yeni bir teklif aldınız.',
+          title: 'Satın alma isteği',
+          body: 'İlanınızı satın almak isteyen biri var.',
           onPress: () => {
             if (listingId) router.push(`/listing/${listingId}`);
             else router.push('/(tabs)/profile');
           },
+        });
+      }
+      if (evt.type === 'notification_new') {
+        showInAppBanner({
+          title: String(evt.title),
+          body: String(evt.body),
+          onPress: () => router.push(`/listing/${evt.listingId}`),
         });
       }
       if (evt.type === 'question_new' || evt.type === 'purchase_update') {

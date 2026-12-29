@@ -22,6 +22,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/profile': 'Profil',
   '/auth/login': 'Giriş yap',
   '/auth/register': 'Hesap oluştur',
+  '/notifications': 'Bildirimler',
   '/account': 'Hesap ayarları',
   '/admin': 'Şikâyetler',
   '/gizlilik': 'Gizlilik politikası',
@@ -89,7 +90,7 @@ function RootLayoutNav() {
         if (listingId && otherUserId) router.push(`/chat/${listingId}/${otherUserId}`);
         return;
       }
-      if (['seller_offer', 'buyer_sale_confirmation', 'purchase_update', 'question'].includes(type)) {
+      if (['seller_offer', 'buyer_sale_confirmation', 'purchase_update', 'question', 'listing_alert'].includes(type)) {
         const listingId = String(data?.listingId || '');
         if (listingId) router.push(`/listing/${listingId}`);
         else router.push('/(tabs)/profile');

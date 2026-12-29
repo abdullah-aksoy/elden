@@ -20,7 +20,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { messageAPI, userAPI } from '../services/api';
+import { listingAPI, messageAPI, userAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { ChatInfo, Message } from '../types';
 import { confirmAction } from '../lib/confirm';
@@ -31,7 +31,9 @@ import { uploadImageToR2 } from '../lib/uploads';
 import { useFocusEffect } from '@react-navigation/native';
 import { useIsDesktop } from '../lib/responsive';
 import { emitConversationLocalUpsert } from '../lib/conversationEvents';
+import { useOffers } from '../lib/useOffers';
 import { colors } from '../theme';
+import { OfferPanel } from './OfferPanel';
 
 const MAX_MESSAGE_IMAGE_CHARS = 4_500_000;
 const ISTANBUL_TZ = 'Europe/Istanbul';
@@ -86,6 +88,34 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
 
   const isSeller = Boolean(user?.id && user.id === info?.sellerId);
   const quickMessages = isSeller ? SELLER_QUICK_MESSAGES : BUYER_QUICK_MESSAGES;
+
+  const { offers, loaded: offersLoaded, refresh: refreshOffers } = useOffers(listingId, listingOpen);
+  const offer = offers.find((o) => o.buyerId === (isSeller ? userId : user?.id));
+
+  const agreed = offer?.status === 'accepted';
+  const [requested, setRequested] = useState(false);
+  useEffect(() => {
+    setRequested(false);
+    if (!agreed || isSeller || !listingId) return;
+    listingAPI.getMyPurchase(listingId).then(
+      ({ data }) => setRequested(data.status !== 'none' && data.status !== 'declined'),
+      () => undefined,
+    );
+  }, [agreed, isSeller, listingId]);
+
+  const buy = () =>
+    listingId &&
+    confirmAction('Satın alma isteği', 'Satıcıya anlaştığınız fiyattan almak istediğiniz bildirilir. Satıcı onaylarsa satış tamamlanır.', {
+      text: 'İsteği gönder',
+      onPress: () =>
+        void listingAPI.createPurchaseRequest(listingId).then(
+          ({ data }) => {
+            setRequested(true);
+            Alert.alert('Satın alma isteği', `${data.message}.`);
+          },
+          (e) => Alert.alert('Hata', errorMessage(e, 'İstek gönderilemedi.')),
+        ),
+    });
 
   const fetchData = useCallback(async () => {
     if (!listingId || !userId) return;
@@ -466,6 +496,21 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
         <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </TouchableOpacity>
 
+      {info && offersLoaded && listingOpen && !blocked && info.listingPrice > 1 ? (
+        <View style={styles.offer}>
+          <OfferPanel
+            listingId={String(listingId)}
+            listingPrice={info.listingPrice}
+            side={isSeller ? 'seller' : 'buyer'}
+            offer={offer}
+            otherName={otherUserName}
+            onChanged={() => void refreshOffers()}
+            onBuy={buy}
+            requested={requested}
+          />
+        </View>
+      ) : null}
+
       <View style={[styles.content, { paddingBottom: keyboardHeight }]}>
         <FlatList
           ref={flatListRef}
@@ -587,6 +632,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
 }
 
 const styles = StyleSheet.create({
+  offer: { paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   notice: { alignItems: 'center', padding: 14, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
   noticeText: { fontSize: 15, color: colors.text },
   noticeButton: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>İlan haritası | Elden</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="leaflet-1.9.4.css">
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  #map { background: #e4eaee; font: 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; outline: none; }
+  .pin { display: flex; flex-direction: column; align-items: center; width: max-content; transform: translate(-50%, -17px); cursor: pointer; }
+  .pin b { box-sizing: border-box; min-width: 34px; height: 34px; padding: 0 9px; border-radius: 17px; border: 2px solid #fff; background: #de3226; color: #fff; font-size: 14px; line-height: 30px; text-align: center; box-shadow: 0 1px 4px rgba(27, 27, 31, .35); }
+  .pin span { margin-top: 1px; font-weight: 600; color: #1b1b1f; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+  .leaflet-marker-icon:focus-visible { outline: none; }
+  .leaflet-marker-icon:focus-visible .pin b { outline: 3px solid #1b1b1f; outline-offset: 2px; }
+  .pin.on b { background: #1b1b1f; }
+  .leaflet-control-attribution { font-size: 10px; }
+  .leaflet-control-attribution a { color: #55555e; }
+  #hata { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #55555e; z-index: 1000; }
+</style>
+</head>
+<body>
+<div id="map" aria-label="İlan haritası"></div>
+<div id="hata" role="alert">Harita yüklenemedi</div>
+<script src="leaflet-1.9.4.js"></script>
+<script src="topojson-client-3.1.0.js"></script>
+<script>
+/*
+ * İlanları il ve ilçe düzeyinde gösterir; kesin konum buraya hiç gelmez.
+ * Uygulama sayfayı WebView'da, site iframe'de açar.
+ * Gelen: { type: "areas", areas: [{ city, district, count }], focus: "İzmir" | null }
+ * Giden: { type: "ready" } ve { type: "select", city, district | null }
+ */
+(function () {
+  "use strict";
+  var native = window.ReactNativeWebView;
+  function send(message) {
+    if (native) native.postMessage(JSON.stringify(message));
+    else if (window.parent !== window) window.parent.postMessage(message, location.origin);
+  }
+
+  // Uzaklaşınca iller, yaklaşınca ilçeler görünür.
+  var DISTRICT_ZOOM = 8.5;
+  var EMPTY = { stroke: true, color: "#e2e5e9", weight: 0.6, fillColor: "#fff", fillOpacity: 1 };
+  var FULL = { fillColor: "#fbdcd8" };
+  var ACTIVE = { fillColor: "#f3a79f" };
+
+  var map = L.map("map", { zoomControl: false, zoomSnap: 0.25, minZoom: 4, maxZoom: 12, maxBoundsViscosity: 0.8 });
+  map.attributionControl.setPrefix(false).addAttribution(
+    'Sınırlar: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap katkıcıları</a>, <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a>'
+  );
+  L.control.zoom({ position: "topright", zoomInTitle: "Yaklaş", zoomOutTitle: "Uzaklaş" }).addTo(map);
+
+  var provinces = {}; // il -> { bounds, center, districts: { ilçe -> { center, layer } } }
+  var totals = {}; // il -> { count, unknown, districts: { ilçe -> sayı } }
+  var pins = L.layerGroup().addTo(map);
+  var focus = null;
+  var focusZoom = 0;
+  var selected = null;
+  var country, waiting;
+
+  function pin(center, name, count, on, onClick) {
+    var el = document.createElement("div");
+    el.className = on ? "pin on" : "pin";
+    var number = document.createElement("b");
+    number.textContent = count > 999 ? "999+" : count;
+    var label = document.createElement("span");
+    label.textContent = name;
+    el.append(number, label);
+    var marker = L.marker(center, {
+      icon: L.divIcon({ html: el, className: "", iconSize: [0, 0] }),
+      alt: name + ", " + count + " ilan",
+      zIndexOffset: count,
+      riseOnHover: true,
+    });
+    marker.on("click", onClick).addTo(pins);
+    marker.getElement().setAttribute("aria-label", name + ", " + count + " ilan");
+  }
+
+  function isOpen(city) {
+    return city === focus || map.getZoom() >= DISTRICT_ZOOM;
+  }
+
+  function draw() {
+    pins.clearLayers();
+    // Kalabalık yerler önce çizilir; adı başka bir işarete binenin yalnızca sayısı kalır.
+    Object.keys(totals).sort(function (a, b) { return totals[b].count - totals[a].count; }).forEach(function (city) {
+      var total = totals[city];
+      var place = provinces[city];
+      if (!isOpen(city)) {
+        pin(place.center, city, total.count, false, function () { openCity(city); });
+        return;
+      }
+      Object.keys(total.districts).forEach(function (district) {
+        var on = selected && selected.city === city && selected.district === district;
+        pin(place.districts[district].center, district, total.districts[district], on, function () {
+          select(city, district);
+        });
+      });
+      if (total.unknown) pin(place.center, city, total.unknown, false, function () { select(city, null); });
+    });
+    declutter();
+  }
+
+  function declutter() {
+    var all = Array.prototype.slice.call(document.querySelectorAll(".pin"));
+    var taken = all.map(function (el) { return el.firstChild.getBoundingClientRect(); });
+    all.forEach(function (el, i) {
+      var r = el.lastChild.getBoundingClientRect();
+      var hit = taken.some(function (t, j) {
+        return j !== i && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
+      });
+      el.lastChild.style.visibility = hit && !el.classList.contains("on") ? "hidden" : "";
+      if (!hit) taken.push(r);
+    });
+  }
+
+  function paint() {
+    Object.keys(provinces).forEach(function (city) {
+      Object.keys(provinces[city].districts).forEach(function (district) {
+        var on = selected && selected.city === city && selected.district === district;
+        var full = totals[city] && totals[city].districts[district];
+        provinces[city].districts[district].layer.setStyle(on ? ACTIVE : full ? FULL : EMPTY);
+      });
+    });
+  }
+
+  function select(city, district) {
+    selected = { city: city, district: district };
+    paint();
+    draw();
+    send({ type: "select", city: city, district: district });
+  }
+
+  function zoomTo(city) {
+    focus = city;
+    // İlin tamamı yerine ilan olan ilçeler sığdırılır; komşu ilçeler üst üste binmez.
+    var place = provinces[city];
+    var bounds = L.latLngBounds([]);
+    Object.keys(totals[city] ? totals[city].districts : {}).forEach(function (d) { bounds.extend(place.districts[d].layer.getBounds()); });
+    map.fitBounds(bounds.isValid() ? bounds : place.bounds, { padding: [32, 40], maxZoom: 10.5, animate: false });
+    focusZoom = map.getZoom();
+  }
+
+  function openCity(city) {
+    zoomTo(city);
+    select(city, null);
+  }
+
+  function show(message) {
+    if (!country) { waiting = message; return; }
+    totals = {};
+    message.areas.forEach(function (area) {
+      var place = provinces[area.city];
+      if (!place) return;
+      var total = (totals[area.city] = totals[area.city] || { count: 0, unknown: 0, districts: {} });
+      total.count += area.count;
+      if (place.districts[area.district]) total.districts[area.district] = area.count;
+      else total.unknown += area.count;
+    });
+    selected = null;
+    focus = null;
+    paint();
+    if (provinces[message.focus]) zoomTo(message.focus);
+    else map.fitBounds(country, { padding: [8, 8], animate: false });
+    draw();
+  }
+  window.setAreas = show;
+  window.addEventListener("message", function (event) {
+    if (event.source === window.parent && event.origin === location.origin && event.data && event.data.type === "areas") show(event.data);
+  });
+
+  fetch("ilceler.json")
+    .then(function (res) {
+      if (!res.ok) throw new Error(res.status);
+      return res.json();
+    })
+    .then(function (topology) {
+      var object = topology.objects.ilceler;
+      var land = L.geoJSON(topojson.feature(topology, object), {
+        style: EMPTY,
+        renderer: L.canvas({ padding: 0.5 }),
+        onEachFeature: function (feature, layer) {
+          var p = feature.properties;
+          var place = (provinces[p.il] = provinces[p.il] || { bounds: L.latLngBounds([]), districts: {} });
+          place.bounds.extend(layer.getBounds());
+          place.districts[p.ilce] = { center: p.c, layer: layer };
+          layer.on("click", function () {
+            var total = totals[p.il];
+            if (!total) return;
+            if (!isOpen(p.il)) openCity(p.il);
+            else if (total.districts[p.ilce]) select(p.il, p.ilce);
+          });
+        },
+      }).addTo(map);
+      Object.keys(provinces).forEach(function (city) { provinces[city].center = provinces[city].bounds.getCenter(); });
+      L.geoJSON(topojson.mesh(topology, object, function (a, b) { return a === b || a.properties.il !== b.properties.il; }), {
+        style: { color: "#aab2ba", weight: 1 },
+        interactive: false,
+      }).addTo(map);
+      country = land.getBounds();
+      map.fitBounds(country, { padding: [8, 8], animate: false });
+      map.setMaxBounds(country.pad(0.4));
+      map.on("zoomend", function () {
+        if (focus && map.getZoom() < focusZoom - 0.5) focus = null;
+        draw();
+      });
+      if (waiting) show(waiting);
+      send({ type: "ready" });
+    })
+    .catch(function (err) {
+      console.error(err);
+      document.getElementById("hata").style.display = "flex";
+    });
+})();
+</script>
+</body>
+</html>
