@@ -92,7 +92,7 @@ export function DesktopImageViewer({ visible, onClose, ...nav }: Props & { visib
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
   // Pencere açılınca odak buraya düşer; fotoğrafın çevresinde çerçeve çizilmesin.
-  noOutline: { outlineWidth: 0 },
+  noOutline: { outlineStyle: 'none' } as object,
   main: {
     width: '100%',
     aspectRatio: 4 / 3,
