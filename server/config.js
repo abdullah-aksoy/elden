@@ -3,6 +3,8 @@
 const os = require("node:os");
 const path = require("node:path");
 
+const { loadOrCreateSecret } = require("./lib/secret");
+
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 require("dotenv").config({ path: path.join(PROJECT_ROOT, ".env"), quiet: true });
 
@@ -17,7 +19,7 @@ const publicUrl = str("APP_PUBLIC_URL").replace(/\/+$/, "");
 
 const settings = {
   port: int("PORT", 8001),
-  secretKey: str("SECRET_KEY"),
+  secretKey: str("SECRET_KEY") || loadOrCreateSecret("elden"),
   publicUrl,
   db: {
     host: str("DB_HOST", "localhost"),
@@ -54,7 +56,7 @@ const settings = {
   },
 };
 
-if (!settings.secretKey || settings.secretKey.startsWith("replace-me")) {
+if (settings.secretKey.startsWith("replace-me")) {
   throw new Error("SECRET_KEY güçlü, rastgele bir değer olmalı");
 }
 if (!settings.db.user || !settings.db.database) {
