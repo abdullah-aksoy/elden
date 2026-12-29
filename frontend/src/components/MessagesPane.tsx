@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING } from '../lib/responsive';
+import { colors } from '../theme';
 
 /** Masaüstü mesaj düzeni: solda sohbet listesi, sağda açık sohbet. */
 export function MessagesPane({ list, children }: React.PropsWithChildren<{ list: React.ReactNode }>) {
@@ -24,11 +25,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginVertical: 24,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
-  list: { width: 360, borderRightWidth: 1, borderRightColor: '#e8e8e8' },
+  list: { width: 360, borderRightWidth: 1, borderRightColor: colors.line },
   chat: { flex: 1, minWidth: 0 },
 });

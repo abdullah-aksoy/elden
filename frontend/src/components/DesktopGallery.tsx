@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../theme';
 
 type Props = {
   images: string[];
@@ -14,10 +15,10 @@ function Arrows({ images, index, onIndexChange }: Props) {
   return (
     <>
       <TouchableOpacity style={[styles.arrow, { left: 16 }]} onPress={() => go(-1)} accessibilityLabel="Önceki fotoğraf">
-        <Ionicons name="chevron-back" size={24} color="#333" />
+        <Ionicons name="chevron-back" size={24} color={colors.ink} />
       </TouchableOpacity>
       <TouchableOpacity style={[styles.arrow, { right: 16 }]} onPress={() => go(1)} accessibilityLabel="Sonraki fotoğraf">
-        <Ionicons name="chevron-forward" size={24} color="#333" />
+        <Ionicons name="chevron-forward" size={24} color={colors.ink} />
       </TouchableOpacity>
     </>
   );
@@ -34,7 +35,7 @@ export function DesktopGallery({ onOpen, children, ...nav }: React.PropsWithChil
             <Image source={{ uri: images[index] }} style={styles.fill} resizeMode="contain" />
           </Pressable>
         ) : (
-          <Ionicons name="image-outline" size={64} color="#bbb" />
+          <Ionicons name="image-outline" size={64} color={colors.faint} />
         )}
         <Arrows {...nav} />
         {children}
@@ -79,7 +80,7 @@ export function DesktopImageViewer({ visible, onClose, ...nav }: Props & { visib
         </Pressable>
         <Arrows {...nav} />
         <TouchableOpacity style={styles.close} onPress={onClose} accessibilityLabel="Kapat">
-          <Ionicons name="close" size={26} color="#333" />
+          <Ionicons name="close" size={26} color={colors.ink} />
         </TouchableOpacity>
         <Text style={styles.counter}>
           {index + 1} / {images.length}
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  thumbActive: { borderColor: '#ff3b30' },
+  thumbActive: { borderColor: colors.brand },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', padding: 40 },
   close: {
     position: 'absolute',
@@ -135,5 +136,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  counter: { position: 'absolute', bottom: 12, alignSelf: 'center', color: '#fff', fontSize: 14 },
+  counter: { position: 'absolute', bottom: 12, alignSelf: 'center', color: colors.surface, fontSize: 14 },
 });

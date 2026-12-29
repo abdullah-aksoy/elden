@@ -35,6 +35,7 @@ import { PaymentFrame } from '../../src/components/PaymentFrame';
 import { wsClient } from '../../src/services/ws';
 import { isAxiosError } from 'axios';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
+import { colors } from '../../src/theme';
 
 function fastApiErrorMessage(err: unknown, fallback: string): string {
   if (!isAxiosError(err)) return fallback;
@@ -597,7 +598,7 @@ export default function ListingDetailScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#ff3b30" />
+        <ActivityIndicator size="large" color={colors.brand} />
       </View>
     );
   }
@@ -655,18 +656,6 @@ export default function ListingDetailScreen() {
           ))}
         </View>
       )}
-      {listing.sellerId !== user?.id ? (
-        <TouchableOpacity
-          style={[styles.favoriteButton, { top: insets.top + 52 }]}
-          onPress={handleFavorite}
-        >
-          <Ionicons
-            name={listing.isFavorited ? 'heart' : 'heart-outline'}
-            size={28}
-            color={listing.isFavorited ? '#ff3b30' : '#333'}
-          />
-        </TouchableOpacity>
-      ) : null}
     </View>
   );
 
@@ -703,11 +692,11 @@ export default function ListingDetailScreen() {
 
       <View style={styles.metaRow}>
         <View style={styles.metaItem}>
-          <Ionicons name="pricetag-outline" size={16} color="#666" />
+          <Ionicons name="pricetag-outline" size={16} color={colors.text} />
           <Text style={styles.metaText}>{listing.category}</Text>
         </View>
         <View style={styles.metaItem}>
-          <Ionicons name="checkmark-circle-outline" size={16} color="#666" />
+          <Ionicons name="checkmark-circle-outline" size={16} color={colors.text} />
           <Text style={styles.metaText}>
             {listing.condition
               ? listing.condition.charAt(0).toUpperCase() + listing.condition.slice(1)
@@ -715,14 +704,14 @@ export default function ListingDetailScreen() {
           </Text>
         </View>
         <View style={styles.metaItem}>
-          <Ionicons name="eye-outline" size={16} color="#666" />
+          <Ionicons name="eye-outline" size={16} color={colors.text} />
           <Text style={styles.metaText}>{listing.views} görüntüleme</Text>
         </View>
       </View>
 
       {listing.location?.city && (
         <View style={styles.locationRow}>
-          <Ionicons name="location" size={20} color="#ff3b30" />
+          <Ionicons name="location" size={20} color={colors.brand} />
           <Text style={styles.locationText}>
             {listing.location.city}
             {listing.location.district && `, ${listing.location.district}`}
@@ -757,7 +746,7 @@ export default function ListingDetailScreen() {
         {isOwner ? (
           <Text style={[styles.muted, { marginBottom: 8 }]}>Kendi ilanınıza soru soramazsınız.</Text>
         ) : null}
-        {qaLoading ? <ActivityIndicator color="#ff3b30" /> : null}
+        {qaLoading ? <ActivityIndicator color={colors.brand} /> : null}
         {qaItems.length === 0 && !qaLoading ? <Text style={styles.muted}>Henüz soru yok.</Text> : null}
         {qaItems.map((q) => {
           const isMineToAnswer = listing.sellerId === user?.id;
@@ -836,20 +825,20 @@ export default function ListingDetailScreen() {
           <Image source={{ uri: listing.sellerAvatar }} style={styles.sellerAvatar} />
         ) : (
           <View style={[styles.sellerAvatar, styles.avatarPlaceholder]}>
-            <Ionicons name="person" size={24} color="#fff" />
+            <Ionicons name="person" size={24} color={colors.surface} />
           </View>
         )}
         <View style={styles.sellerDetails}>
           <Text style={styles.sellerName}>{listing.sellerName}</Text>
           <View style={styles.ratingRow}>
-            <Ionicons name="star" size={14} color="#ffc107" />
+            <Ionicons name="star" size={14} color={colors.star} />
             <Text style={styles.ratingText}>
               {(listing.sellerRating?.average ?? 0).toFixed(1)} ({listing.sellerRating?.count ?? 0})
             </Text>
           </View>
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={20} color="#999" />
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
     </TouchableOpacity>
   );
 
@@ -862,10 +851,10 @@ export default function ListingDetailScreen() {
           disabled={partnersLoading}
         >
           {partnersLoading ? (
-            <ActivityIndicator color="#ff3b30" />
+            <ActivityIndicator color={colors.brand} />
           ) : (
             <>
-              <Ionicons name="checkmark-done-outline" size={20} color="#ff3b30" />
+              <Ionicons name="checkmark-done-outline" size={20} color={colors.brand} />
               <Text style={styles.outlineButtonText}>Satıldı olarak işaretle</Text>
             </>
           )}
@@ -876,12 +865,12 @@ export default function ListingDetailScreen() {
           style={[styles.contactButton, isActive && styles.contactButtonTightTop]}
           onPress={() => router.push(editListingHref(listing.id))}
         >
-          <Ionicons name="create-outline" size={20} color="#fff" />
+          <Ionicons name="create-outline" size={20} color={colors.surface} />
           <Text style={styles.contactButtonText}>İlanı düzenle</Text>
         </TouchableOpacity>
       ) : (
         <View style={[styles.footerDisabled, { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
-          <Ionicons name="lock-closed-outline" size={20} color="#999" />
+          <Ionicons name="lock-closed-outline" size={20} color={colors.muted} />
           <Text style={[styles.footerDisabledText, { marginLeft: 6 }]}>Düzenleme kapalı</Text>
         </View>
       )}
@@ -896,7 +885,7 @@ export default function ListingDetailScreen() {
           }}
           disabled={boostBusy}
         >
-          <Ionicons name="rocket-outline" size={20} color="#ff3b30" />
+          <Ionicons name="rocket-outline" size={20} color={colors.brand} />
           <Text style={styles.outlineButtonText}>Öne çıkar</Text>
         </TouchableOpacity>
       ) : null}
@@ -911,15 +900,15 @@ export default function ListingDetailScreen() {
           myPurchase?.status === 'confirmed' ? (
             <View style={styles.footerRow}>
               <TouchableOpacity style={[styles.footerHalf, styles.contactButton]} onPress={handleContact}>
-                <Ionicons name="chatbubble" size={20} color="#fff" />
-                <Text style={styles.contactButtonText}>Mesaj</Text>
+                <Ionicons name="chatbubble" size={20} color={colors.surface} />
+                <Text style={styles.contactButtonText}>Satıcıya yaz</Text>
               </TouchableOpacity>
               {myPurchase?.canRate ? (
                 <TouchableOpacity
                   style={[styles.footerHalf, styles.secondaryCta]}
                   onPress={() => setRateModalVisible(true)}
                 >
-                  <Ionicons name="star-outline" size={20} color="#ff3b30" />
+                  <Ionicons name="star-outline" size={20} color={colors.brand} />
                   <Text style={styles.secondaryCtaText}>Değerlendir</Text>
                 </TouchableOpacity>
               ) : myPurchase?.status === 'pending_buyer_confirmation' ? (
@@ -929,30 +918,30 @@ export default function ListingDetailScreen() {
                   disabled={purchaseBusy}
                 >
                   {purchaseBusy ? (
-                    <ActivityIndicator color="#ff3b30" />
+                    <ActivityIndicator color={colors.brand} />
                   ) : (
                     <>
-                      <Ionicons name="checkmark-circle-outline" size={20} color="#ff3b30" />
+                      <Ionicons name="checkmark-circle-outline" size={20} color={colors.brand} />
                       <Text style={styles.secondaryCtaText}>Satışı onayla</Text>
                     </>
                   )}
                 </TouchableOpacity>
               ) : myPurchase?.status === 'pending' ? (
                 <View style={[styles.footerHalf, styles.footerDisabled]}>
-                  <Ionicons name="time-outline" size={20} color="#999" />
+                  <Ionicons name="time-outline" size={20} color={colors.muted} />
                   <Text style={styles.footerDisabledText}>Onay bekliyor</Text>
                 </View>
               ) : myPurchase?.status === 'confirmed' ? (
                 <View style={[styles.footerHalf, styles.footerDisabled]}>
-                  <Ionicons name="checkmark-circle-outline" size={20} color="#2e7d32" />
-                  <Text style={[styles.footerDisabledText, { color: '#2e7d32' }]}>Tamamlandı</Text>
+                  <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
+                  <Text style={[styles.footerDisabledText, { color: colors.success }]}>Tamamlandı</Text>
                 </View>
               ) : null}
             </View>
           ) : (
             <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
-              <Ionicons name="chatbubble" size={20} color="#fff" />
-              <Text style={styles.contactButtonText}>Mesaj</Text>
+              <Ionicons name="chatbubble" size={20} color={colors.surface} />
+              <Text style={styles.contactButtonText}>Satıcıya yaz</Text>
             </TouchableOpacity>
           )}
           {myPurchase?.status === 'pending_buyer_confirmation' ? (
@@ -967,8 +956,8 @@ export default function ListingDetailScreen() {
         </>
       ) : (
         <TouchableOpacity style={styles.contactButton} onPress={handleContact}>
-          <Ionicons name="chatbubble" size={20} color="#fff" />
-          <Text style={styles.contactButtonText}>Mesaj Gönder</Text>
+          <Ionicons name="chatbubble" size={20} color={colors.surface} />
+          <Text style={styles.contactButtonText}>Satıcıya yaz</Text>
         </TouchableOpacity>
       )}
       {!user && isActive ? (
@@ -981,16 +970,16 @@ export default function ListingDetailScreen() {
     <ScrollView style={styles.content} contentContainerStyle={styles.desktopPage}>
       <View style={styles.desktopToolbar}>
         <TouchableOpacity style={styles.desktopToolButton} onPress={goBack}>
-          <Ionicons name="arrow-back" size={18} color="#333" />
+          <Ionicons name="arrow-back" size={18} color={colors.ink} />
           <Text style={styles.desktopToolText}>Geri</Text>
         </TouchableOpacity>
         <View style={{ flex: 1 }} />
         <TouchableOpacity style={styles.desktopToolButton} onPress={handleShare}>
-          <Ionicons name="share-outline" size={18} color="#333" />
+          <Ionicons name="share-outline" size={18} color={colors.ink} />
           <Text style={styles.desktopToolText}>Paylaş</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.desktopToolButton} onPress={handleReport}>
-          <Ionicons name="flag-outline" size={18} color="#333" />
+          <Ionicons name="flag-outline" size={18} color={colors.ink} />
           <Text style={styles.desktopToolText}>Şikayet et</Text>
         </TouchableOpacity>
       </View>
@@ -1011,7 +1000,7 @@ export default function ListingDetailScreen() {
                 <Ionicons
                   name={listing.isFavorited ? 'heart' : 'heart-outline'}
                   size={26}
-                  color={listing.isFavorited ? '#ff3b30' : '#333'}
+                  color={listing.isFavorited ? colors.brand : colors.ink}
                 />
               </TouchableOpacity>
             )}
@@ -1034,7 +1023,7 @@ export default function ListingDetailScreen() {
     <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]} edges={['top', 'left', 'right']}>
       {publishedBanner ? (
         <View style={styles.publishedBanner}>
-          <Ionicons name="checkmark-circle" size={22} color="#2e7d32" />
+          <Ionicons name="checkmark-circle" size={22} color={colors.success} />
           <Text style={styles.publishedBannerText}>İlanınız yayınlandı.</Text>
         </View>
       ) : null}
@@ -1049,14 +1038,27 @@ export default function ListingDetailScreen() {
             ]}
           >
             <TouchableOpacity style={styles.backButton} onPress={goBack}>
-              <Ionicons name="arrow-back" size={24} color="#333" />
+              <Ionicons name="arrow-back" size={24} color={colors.ink} />
             </TouchableOpacity>
             <View style={styles.headerActions}>
+              {isOwner ? null : (
+                <TouchableOpacity
+                  style={styles.headerButton}
+                  onPress={handleFavorite}
+                  accessibilityLabel={listing.isFavorited ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                >
+                  <Ionicons
+                    name={listing.isFavorited ? 'heart' : 'heart-outline'}
+                    size={24}
+                    color={listing.isFavorited ? colors.brand : colors.ink}
+                  />
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.headerButton} onPress={handleShare}>
-                <Ionicons name="share-outline" size={24} color="#333" />
+                <Ionicons name="share-outline" size={24} color={colors.ink} />
               </TouchableOpacity>
               <TouchableOpacity style={styles.headerButton} onPress={handleReport}>
-                <Ionicons name="flag-outline" size={24} color="#333" />
+                <Ionicons name="flag-outline" size={24} color={colors.ink} />
               </TouchableOpacity>
             </View>
           </View>
@@ -1095,7 +1097,7 @@ export default function ListingDetailScreen() {
           <View style={styles.imageViewerBackdrop}>
             <View style={[styles.header, { top: insets.top + 8 }]}>
               <TouchableOpacity style={styles.backButton} onPress={() => setImageViewerVisible(false)}>
-                <Ionicons name="close" size={26} color="#fff" />
+                <Ionicons name="close" size={26} color={colors.surface} />
               </TouchableOpacity>
               <View style={styles.headerActions} />
             </View>
@@ -1148,13 +1150,13 @@ export default function ListingDetailScreen() {
             <View style={styles.modalTitleRow}>
               <Text style={styles.modalTitle}>Soru sor</Text>
               <TouchableOpacity style={styles.modalKeyboardBtn} onPress={() => Keyboard.dismiss()} hitSlop={10}>
-                <Ionicons name="chevron-down" size={22} color="#666" />
+                <Ionicons name="chevron-down" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
             <TextInput
               style={[styles.modalInput, { height: qaInputH }]}
               placeholder="Sorunuzu yazın"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={askText}
                 onChangeText={setAskText}
               maxLength={400}
@@ -1177,7 +1179,7 @@ export default function ListingDetailScreen() {
                 onPress={() => void submitAsk()}
                 disabled={askBusy}
               >
-                {askBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalSubmitText}>Gönder</Text>}
+                {askBusy ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.modalSubmitText}>Gönder</Text>}
               </TouchableOpacity>
             </View>
             </Pressable>
@@ -1214,13 +1216,13 @@ export default function ListingDetailScreen() {
             <View style={styles.modalTitleRow}>
               <Text style={styles.modalTitle}>Cevapla</Text>
               <TouchableOpacity style={styles.modalKeyboardBtn} onPress={() => Keyboard.dismiss()} hitSlop={10}>
-                <Ionicons name="chevron-down" size={22} color="#666" />
+                <Ionicons name="chevron-down" size={22} color={colors.text} />
               </TouchableOpacity>
             </View>
             <TextInput
               style={[styles.modalInput, { height: qaInputH }]}
               placeholder="Cevabınızı yazın"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={answerText}
                 onChangeText={(t) => setAnswerText(t)}
               maxLength={800}
@@ -1251,7 +1253,7 @@ export default function ListingDetailScreen() {
                 onPress={() => void submitAnswer()}
                 disabled={answerBusy}
               >
-                {answerBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalSubmitText}>Gönder</Text>}
+                {answerBusy ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.modalSubmitText}>Gönder</Text>}
               </TouchableOpacity>
             </View>
             </Pressable>
@@ -1277,7 +1279,7 @@ export default function ListingDetailScreen() {
                     activeOpacity={0.85}
                   >
                     <View style={styles.boostOptionTop}>
-                      <Ionicons name="time-outline" size={18} color="#ff3b30" />
+                      <Ionicons name="time-outline" size={18} color={colors.brand} />
                       <Text style={styles.boostOptionTitle}>1 saat</Text>
                     </View>
                     <Text style={styles.boostOptionSub}>Kategoride öne çık</Text>
@@ -1290,7 +1292,7 @@ export default function ListingDetailScreen() {
                     activeOpacity={0.85}
                   >
                     <View style={styles.boostOptionTop}>
-                      <Ionicons name="location-outline" size={18} color="#ff3b30" />
+                      <Ionicons name="location-outline" size={18} color={colors.brand} />
                       <Text style={styles.boostOptionTitle}>24 saat</Text>
                     </View>
                     <Text style={styles.boostOptionSub}>Şehirde öne çık</Text>
@@ -1303,7 +1305,7 @@ export default function ListingDetailScreen() {
                     activeOpacity={0.85}
                   >
                     <View style={styles.boostOptionTop}>
-                      <Ionicons name="globe-outline" size={18} color="#ff3b30" />
+                      <Ionicons name="globe-outline" size={18} color={colors.brand} />
                       <Text style={styles.boostOptionTitle}>7 gün</Text>
                     </View>
                     <Text style={styles.boostOptionSub}>{"Tüm Türkiye'de öne çık"}</Text>
@@ -1353,7 +1355,7 @@ export default function ListingDetailScreen() {
                     <Ionicons
                       name={n <= rateStars ? 'star' : 'star-outline'}
                       size={36}
-                      color="#ffc107"
+                      color={colors.star}
                     />
                   </TouchableOpacity>
                 ))}
@@ -1361,7 +1363,7 @@ export default function ListingDetailScreen() {
               <TextInput
                 style={styles.modalInput}
                 placeholder="Yorum (isteğe bağlı)"
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.muted}
                 multiline
                 value={rateComment}
                 onChangeText={setRateComment}
@@ -1376,7 +1378,7 @@ export default function ListingDetailScreen() {
                   disabled={rateSubmitting}
                 >
                   {rateSubmitting ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.surface} />
                   ) : (
                     <Text style={styles.modalSubmitText}>Gönder</Text>
                   )}
@@ -1404,7 +1406,7 @@ export default function ListingDetailScreen() {
                     <Image source={{ uri: item.avatar }} style={styles.partnerAvatar} />
                   ) : (
                     <View style={[styles.partnerAvatar, styles.avatarPlaceholder]}>
-                      <Ionicons name="person" size={22} color="#fff" />
+                      <Ionicons name="person" size={22} color={colors.surface} />
                     </View>
                   )}
                   <View style={styles.partnerRowText}>
@@ -1442,7 +1444,7 @@ export default function ListingDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   publishedBanner: {
     flexDirection: 'row',
@@ -1456,7 +1458,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   publishedBannerText: {
-    color: '#2e7d32',
+    color: colors.success,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -1503,7 +1505,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   image: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
   },
   imagePagination: {
     position: 'absolute',
@@ -1521,7 +1523,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   paginationDotActive: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   favoriteButton: {
     position: 'absolute',
@@ -1538,7 +1540,7 @@ const styles = StyleSheet.create({
   },
   statusPill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -1547,22 +1549,22 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#666',
+    color: colors.text,
   },
   purchaseHint: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginBottom: 8,
   },
   purchaseHintPositive: {
     fontSize: 14,
-    color: '#2e7d32',
+    color: colors.success,
     marginBottom: 8,
     fontWeight: '500',
   },
   purchaseHintWarn: {
     fontSize: 14,
-    color: '#c62828',
+    color: colors.danger,
     marginBottom: 8,
   },
   purchaseHintSellerPick: {
@@ -1578,7 +1580,7 @@ const styles = StyleSheet.create({
   },
   rejectSoldLinkText: {
     fontSize: 14,
-    color: '#999',
+    color: colors.muted,
     textDecorationLine: 'underline',
   },
   partnersModalBackdrop: {
@@ -1587,7 +1589,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   partnersModalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingHorizontal: 20,
@@ -1598,12 +1600,12 @@ const styles = StyleSheet.create({
   partnersModalTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 6,
   },
   partnersModalSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginBottom: 16,
     lineHeight: 20,
   },
@@ -1615,7 +1617,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   partnerAvatar: {
     width: 48,
@@ -1630,21 +1632,21 @@ const styles = StyleSheet.create({
   partnerName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   partnerSub: {
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
     marginTop: 2,
   },
   partnerSelectBtn: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
   },
   partnerSelectBtnText: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
     fontSize: 14,
   },
@@ -1655,18 +1657,18 @@ const styles = StyleSheet.create({
   },
   partnersModalCloseText: {
     fontSize: 16,
-    color: '#666',
+    color: colors.text,
   },
   price: {
     fontSize: 28,
-    fontWeight: '700',
-    color: '#ff3b30',
+    fontWeight: '800',
+    color: colors.ink,
     marginBottom: 8,
   },
   title: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 12,
   },
   metaRow: {
@@ -1682,7 +1684,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginLeft: 4,
   },
   locationRow: {
@@ -1691,13 +1693,13 @@ const styles = StyleSheet.create({
   },
   locationText: {
     fontSize: 15,
-    color: '#333',
+    color: colors.ink,
     marginLeft: 4,
     fontWeight: '500',
   },
   divider: {
     height: 8,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
   },
   descriptionSection: {
     padding: 16,
@@ -1705,7 +1707,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 12,
   },
   section: {
@@ -1719,12 +1721,12 @@ const styles = StyleSheet.create({
   },
   sectionBtn: {
     borderWidth: 1,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     paddingHorizontal: 12,
     paddingVertical: 8,
     minHeight: 36,
     borderRadius: 999,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1735,24 +1737,24 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   dangerBtn: {
-    borderColor: '#e53935',
+    borderColor: colors.danger,
   },
   dangerBtnText: {
-    color: '#e53935',
+    color: colors.danger,
   },
   sectionBtnText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 12,
     fontWeight: '700',
   },
   muted: {
-    color: '#777',
+    color: colors.muted,
     fontSize: 13,
   },
   qaCard: {
     borderWidth: 1,
-    borderColor: '#eee',
-    backgroundColor: '#fff',
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
@@ -1771,39 +1773,39 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#eee',
+    backgroundColor: colors.line,
   },
   qaAvatarPlaceholder: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#eee',
+    backgroundColor: colors.line,
   },
   qaBubbleQ: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#eee',
-    backgroundColor: '#fafafa',
+    borderColor: colors.line,
+    backgroundColor: colors.page,
     borderRadius: 12,
     padding: 10,
   },
   qaBubbleA: {
     maxWidth: '92%',
     borderWidth: 1,
-    borderColor: '#ffd7d5',
-    backgroundColor: '#fff5f5',
+    borderColor: colors.brandLine,
+    backgroundColor: colors.brandSoft,
     borderRadius: 12,
     padding: 10,
   },
   qaText: {
-    color: '#222',
+    color: colors.ink,
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
   description: {
     fontSize: 15,
-    color: '#666',
+    color: colors.text,
     lineHeight: 22,
   },
   sellerSection: {
@@ -1823,7 +1825,7 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   avatarPlaceholder: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1833,7 +1835,7 @@ const styles = StyleSheet.create({
   sellerName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 4,
   },
   ratingRow: {
@@ -1842,7 +1844,7 @@ const styles = StyleSheet.create({
   },
   ratingText: {
     fontSize: 13,
-    color: '#666',
+    color: colors.text,
     marginLeft: 4,
   },
   footer: {
@@ -1851,9 +1853,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     padding: 16,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: colors.line,
     gap: 10,
   },
   footerDesktop: {
@@ -1882,7 +1884,7 @@ const styles = StyleSheet.create({
   desktopToolText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   desktopColumns: {
     flexDirection: 'row',
@@ -1903,8 +1905,8 @@ const styles = StyleSheet.create({
   desktopCard: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    backgroundColor: '#fff',
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
     padding: 4,
   },
   modalBackdropDesktop: {
@@ -1933,15 +1935,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     borderRadius: 12,
     height: 52,
     gap: 8,
   },
   outlineButtonText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -1952,37 +1954,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 52,
   },
   secondaryCta: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     gap: 6,
   },
   secondaryCtaText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 15,
     fontWeight: '600',
     marginLeft: 4,
   },
   footerDisabled: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     gap: 6,
   },
   footerDisabledText: {
-    color: '#999',
+    color: colors.muted,
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,
   },
   footerNote: {
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
     textAlign: 'center',
     marginTop: 4,
   },
@@ -1990,7 +1992,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   contactButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 8,
@@ -2011,8 +2013,8 @@ const styles = StyleSheet.create({
   },
   boostOption: {
     borderWidth: 1,
-    borderColor: '#f0f0f0',
-    backgroundColor: '#fff',
+    borderColor: colors.field,
+    backgroundColor: colors.surface,
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 14,
@@ -2027,23 +2029,23 @@ const styles = StyleSheet.create({
   boostOptionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   boostOptionSub: {
     fontSize: 13,
-    color: '#666',
+    color: colors.text,
     marginTop: 6,
     textAlign: 'center',
   },
   qaName: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 6,
   },
   qaDivider: {
     height: 1,
-    backgroundColor: '#eee',
+    backgroundColor: colors.line,
     marginVertical: 10,
   },
   imageViewerBackdrop: {
@@ -2065,7 +2067,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 20,
@@ -2083,17 +2085,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#e0e0e0',
-    backgroundColor: '#fafafa',
+    borderColor: colors.line,
+    backgroundColor: colors.page,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   modalSubtitle: {
     fontSize: 15,
-    color: '#666',
+    color: colors.text,
     marginTop: 4,
     marginBottom: 16,
   },
@@ -2105,13 +2107,13 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     borderRadius: 12,
     padding: 12,
     minHeight: 88,
     textAlignVertical: 'top',
     fontSize: 15,
-    color: '#333',
+    color: colors.ink,
     marginBottom: 16,
   },
   modalActions: {
@@ -2123,26 +2125,26 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCancelText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#666',
+    color: colors.text,
   },
   modalSubmit: {
     flex: 1,
     height: 48,
     borderRadius: 12,
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalSubmitText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.surface,
   },
 });

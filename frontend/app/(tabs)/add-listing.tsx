@@ -24,6 +24,7 @@ import { FORM_MAX_WIDTH, useIsDesktop } from '../../src/lib/responsive';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
 import { uploadImageToR2 } from '../../src/lib/uploads';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { colors } from '../../src/theme';
 
 const CATEGORIES = [
   'Elektronik',
@@ -305,17 +306,17 @@ export default function AddListingScreen() {
                   style={styles.removeImageButton}
                   onPress={() => removeImage(index)}
                 >
-                  <Ionicons name="close-circle" size={24} color="#ff3b30" />
+                  <Ionicons name="close-circle" size={24} color={colors.brand} />
                 </TouchableOpacity>
               </View>
             ))}
             <TouchableOpacity style={styles.addImageButton} onPress={pickImage}>
-              <Ionicons name="image-outline" size={32} color="#666" />
+              <Ionicons name="image-outline" size={32} color={colors.text} />
               <Text style={styles.addImageText}>{isDesktop ? 'Fotoğraf ekle' : 'Galeri'}</Text>
             </TouchableOpacity>
             {isDesktop ? null : (
               <TouchableOpacity style={styles.addImageButton} onPress={takePhoto}>
-                <Ionicons name="camera-outline" size={32} color="#666" />
+                <Ionicons name="camera-outline" size={32} color={colors.text} />
                 <Text style={styles.addImageText}>Fotoğraf</Text>
               </TouchableOpacity>
             )}
@@ -325,7 +326,7 @@ export default function AddListingScreen() {
           <TextInput
             style={styles.input}
             placeholder="Örn: iPhone 13 Pro 256GB"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={title}
             onChangeText={setTitle}
           />
@@ -334,7 +335,7 @@ export default function AddListingScreen() {
           <TextInput
             style={[styles.input, styles.textArea]}
             placeholder="Ürün hakkında detaylı bilgi verin..."
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -346,7 +347,7 @@ export default function AddListingScreen() {
           <TextInput
             style={styles.input}
             placeholder="0"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={price}
             onChangeText={(t) => setPrice(normalizePriceInput(t))}
             keyboardType="numeric"
@@ -396,13 +397,13 @@ export default function AddListingScreen() {
                   disabled={loadingLocation}
                 >
                   {loadingLocation ? (
-                    <ActivityIndicator size="small" color="#ff3b30" />
+                    <ActivityIndicator size="small" color={colors.brand} />
                   ) : (
                     <>
                       <Ionicons
                         name={locationGpsAcquired ? 'checkmark-circle' : 'navigate'}
                         size={20}
-                        color={locationGpsAcquired ? '#2e7d32' : '#ff3b30'}
+                        color={locationGpsAcquired ? colors.success : colors.brand}
                       />
                       <Text
                         style={[
@@ -440,10 +441,10 @@ export default function AddListingScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.surface} />
             ) : (
               <>
-                <Ionicons name="checkmark-circle" size={24} color="#fff" />
+                <Ionicons name="checkmark-circle" size={24} color={colors.surface} />
                 <Text style={styles.submitButtonText}>İlanı Yayınla</Text>
               </>
             )}
@@ -458,7 +459,7 @@ export default function AddListingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   desktopForm: {
     width: '100%',
@@ -474,12 +475,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   content: {
     flex: 1,
@@ -488,7 +489,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginTop: 16,
     marginBottom: 8,
   },
@@ -508,7 +509,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -8,
     right: -8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
   addImageButton: {
@@ -516,7 +517,7 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -524,16 +525,16 @@ const styles = StyleSheet.create({
   },
   addImageText: {
     fontSize: 12,
-    color: '#666',
+    color: colors.text,
     marginTop: 4,
   },
   input: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   textArea: {
     minHeight: 100,
@@ -546,26 +547,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     marginRight: 8,
     marginBottom: 8,
   },
   optionChipActive: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
   },
   optionText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
   },
   optionTextActive: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
   },
   submitButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 56,
     marginTop: 24,
@@ -574,7 +575,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   submitButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 18,
     fontWeight: '600',
     marginLeft: 8,
@@ -587,11 +588,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     height: 48,
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     marginBottom: 16,
   },
   locationButtonSuccess: {
@@ -599,17 +600,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#f1f8f4',
   },
   locationButtonText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 15,
     fontWeight: '600',
     marginLeft: 8,
   },
   locationButtonTextSuccess: {
-    color: '#2e7d32',
+    color: colors.success,
   },
   orText: {
     textAlign: 'center',
-    color: '#999',
+    color: colors.muted,
     fontSize: 14,
     marginTop: 4,
     marginBottom: 18,

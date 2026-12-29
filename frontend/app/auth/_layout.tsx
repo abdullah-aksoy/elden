@@ -1,6 +1,8 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useIsDesktop } from '../../src/lib/responsive';
+import { Logo } from '../../src/components/Logo';
+import { colors } from '../../src/theme';
 
 export default function AuthLayout() {
   const isDesktop = useIsDesktop();
@@ -8,7 +10,7 @@ export default function AuthLayout() {
     <View style={styles.page}>
       {isDesktop ? (
         <View style={styles.brand}>
-          <Image source={require('../../assets/images/elden-logo.png')} style={styles.logo} />
+          <Logo size={64} light />
           <Text style={styles.heading}>İkinci el alım satım, komşudan güvenle</Text>
           <Text style={styles.text}>
             Kullanmadıklarını sat, aradığını yakınında bul. Satıcıyla doğrudan mesajlaş.
@@ -34,10 +36,9 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     padding: 64,
     justifyContent: 'center',
-    backgroundColor: '#d92d23',
+    backgroundColor: colors.brand,
   },
-  logo: { width: 96, height: 96, borderRadius: 48, marginBottom: 32 },
-  heading: { fontSize: 40, lineHeight: 48, fontWeight: '800', color: '#fff', letterSpacing: -0.8 },
-  text: { marginTop: 20, maxWidth: 420, fontSize: 18, lineHeight: 28, color: '#fff' },
+  heading: { marginTop: 40, fontSize: 40, lineHeight: 48, fontWeight: '800', color: colors.surface, letterSpacing: -0.8 },
+  text: { marginTop: 20, maxWidth: 420, fontSize: 18, lineHeight: 28, color: colors.surface },
   form: { flex: 1 },
 });

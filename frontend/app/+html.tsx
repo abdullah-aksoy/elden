@@ -12,6 +12,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="description"
           content="İkinci el alım satım platformu: komşunuzdan güvenle alın, satın."
         />
+        <meta name="theme-color" content="#ffffff" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta
           name="viewport"

@@ -5,10 +5,10 @@ import {
   Image,
   StyleSheet,
   TouchableOpacity,
-  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Listing } from '../types';
+import { colors } from '../theme';
 
 interface ListingCardProps {
   listing: Listing;
@@ -39,7 +39,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           />
         ) : (
           <View style={[styles.image, styles.noImage]}>
-            <Ionicons name="image-outline" size={40} color="#ccc" />
+            <Ionicons name="image-outline" size={40} color={colors.faint} />
           </View>
         )}
         {promoted ? (
@@ -64,19 +64,19 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             <Ionicons
               name={listing.isFavorited ? 'heart' : 'heart-outline'}
               size={22}
-              color={listing.isFavorited ? '#ff3b30' : '#fff'}
+              color={listing.isFavorited ? colors.brand : colors.ink}
             />
           </TouchableOpacity>
         )}
       </View>
       <View style={styles.content}>
         <Text style={styles.price}>{listing.price.toLocaleString('tr-TR')} ₺</Text>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={styles.title} numberOfLines={1}>
           {listing.title}
         </Text>
         {listing.location?.city && (
           <View style={styles.locationRow}>
-            <Ionicons name="location-outline" size={14} color="#666" />
+            <Ionicons name="location-outline" size={13} color={colors.muted} />
             <Text style={styles.location}>{listing.location.city}</Text>
           </View>
         )}
@@ -87,22 +87,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
     marginBottom: 16,
-    elevation: 3,
-    ...Platform.select({
-      web: { boxShadow: '0px 2px 4px rgba(0, 0, 0, 0.1)' },
-      default: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-      },
-    }),
+    overflow: 'hidden',
   },
   promotedCard: {
-    borderWidth: 2,
     borderColor: '#f6c343',
   },
   imageContainer: {
@@ -111,11 +103,10 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     aspectRatio: 1,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+    backgroundColor: colors.field,
   },
   noImage: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -148,7 +139,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   statusBadgeText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 11,
     fontWeight: '700',
   },
@@ -156,8 +147,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     right: 8,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderRadius: 18,
     width: 36,
     height: 36,
     justifyContent: 'center',
@@ -167,16 +158,15 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   price: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#ff3b30',
-    marginBottom: 4,
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.ink,
+    marginBottom: 3,
   },
   title: {
     fontSize: 14,
-    color: '#333',
-    marginBottom: 6,
-    height: 36,
+    color: colors.text,
+    marginBottom: 8,
   },
   locationRow: {
     flexDirection: 'row',
@@ -184,7 +174,7 @@ const styles = StyleSheet.create({
   },
   location: {
     fontSize: 12,
-    color: '#666',
+    color: colors.text,
     marginLeft: 4,
   },
 });

@@ -15,6 +15,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { fetchProvinces, fetchDistrictsForProvince, ProvinceRow, DistrictRow } from '../services/turkiyeApi';
 import { useIsDesktop } from '../lib/responsive';
+import { colors } from '../theme';
 
 const SCREEN_H = Dimensions.get('window').height;
 const MODAL_LIST_MIN_H = Math.round(SCREEN_H * 0.45);
@@ -144,13 +145,13 @@ export function ProvinceDistrictPicker({
             activeOpacity={0.7}
           >
             {loadingProvinces ? (
-              <ActivityIndicator size="small" color="#ff3b30" />
+              <ActivityIndicator size="small" color={colors.brand} />
             ) : (
               <>
                 <Text style={[styles.selectorText, !city && styles.placeholder]} numberOfLines={1}>
                   {city || 'İl seçin'}
                 </Text>
-                <Ionicons name="chevron-down" size={20} color="#666" />
+                <Ionicons name="chevron-down" size={20} color={colors.text} />
               </>
             )}
           </TouchableOpacity>
@@ -172,13 +173,13 @@ export function ProvinceDistrictPicker({
             activeOpacity={0.7}
           >
             {loadingDistricts ? (
-              <ActivityIndicator size="small" color="#999" />
+              <ActivityIndicator size="small" color={colors.muted} />
             ) : (
               <>
                 <Text style={[styles.selectorText, !district && styles.placeholder]} numberOfLines={1}>
                   {district || 'İlçe seçin'}
                 </Text>
-                <Ionicons name="chevron-down" size={20} color={provinceId ? '#666' : '#ccc'} />
+                <Ionicons name="chevron-down" size={20} color={provinceId ? colors.text : colors.faint} />
               </>
             )}
           </TouchableOpacity>
@@ -191,13 +192,13 @@ export function ProvinceDistrictPicker({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>İl seçin</Text>
               <TouchableOpacity onPress={() => setProvModal(false)} hitSlop={12}>
-                <Ionicons name="close" size={28} color="#333" />
+                <Ionicons name="close" size={28} color={colors.ink} />
               </TouchableOpacity>
             </View>
             <TextInput
               style={styles.searchInput}
               placeholder="İl ara..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={provQuery}
               onChangeText={setProvQuery}
             />
@@ -226,13 +227,13 @@ export function ProvinceDistrictPicker({
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>İlçe seçin</Text>
               <TouchableOpacity onPress={() => setDistModal(false)} hitSlop={12}>
-                <Ionicons name="close" size={28} color="#333" />
+                <Ionicons name="close" size={28} color={colors.ink} />
               </TouchableOpacity>
             </View>
             <TextInput
               style={styles.searchInput}
               placeholder="İlçe ara..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={distQuery}
               onChangeText={setDistQuery}
             />
@@ -278,26 +279,26 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 8,
   },
   labelCompact: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#555',
+    color: colors.text,
     marginBottom: 6,
   },
   selector: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
     minHeight: 52,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
   },
   selectorCompact: {
     paddingVertical: 12,
@@ -309,11 +310,11 @@ const styles = StyleSheet.create({
   selectorText: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
     marginRight: 8,
   },
   placeholder: {
-    color: '#999',
+    color: colors.muted,
   },
   modalOverlay: {
     flex: 1,
@@ -321,7 +322,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     maxHeight: '88%',
@@ -347,23 +348,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.line,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   searchInput: {
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 8,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   modalList: {
     flex: 1,
@@ -376,10 +377,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#eee',
+    borderBottomColor: colors.line,
   },
   listItemText: {
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
 });

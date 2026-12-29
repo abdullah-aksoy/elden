@@ -9,13 +9,13 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../src/services/api';
+import { colors } from '../../src/theme';
 
 function registerErrorMessage(err: unknown): string {
   const e = err as { response?: { status?: number; data?: { detail?: unknown } }; code?: string; message?: string };
@@ -98,33 +98,19 @@ export default function RegisterScreen() {
       <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={goToLogin}>
-            <Ionicons name="arrow-back" size={24} color="#333" />
+            <Ionicons name="arrow-back" size={24} color={colors.ink} />
           </TouchableOpacity>
-          {isDesktop ? null : (
-            <>
-              <View style={styles.logoWrap}>
-                <Image
-                  source={require('../../assets/images/elden-logo.png')}
-                  style={styles.brandImage}
-                  resizeMode="contain"
-                  accessibilityLabel="Elden logosu"
-                />
-              </View>
-              <Text style={styles.brand}>Elden</Text>
-            </>
-          )}
           <Text style={styles.title}>Hesap Oluştur</Text>
-          <Text style={styles.tagline}>İkinci el alım satım — ücretsiz kayıt</Text>
-          <Text style={styles.subtitle}>Bilgilerinizi girin, hemen ilan verin</Text>
+          <Text style={styles.subtitle}>Ücretsiz kaydolun, hemen ilan verin</Text>
         </View>
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="person-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Ad Soyad"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={name}
               onChangeText={(t) => {
                 setName(t);
@@ -136,11 +122,11 @@ export default function RegisterScreen() {
           </View>
 
           <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="mail-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="E-posta"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={email}
               onChangeText={(t) => {
                 setEmail(t);
@@ -154,11 +140,11 @@ export default function RegisterScreen() {
           </View>
 
           <View style={styles.inputContainer}>
-            <Ionicons name="call-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="call-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Telefon (opsiyonel)"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={phone}
               onChangeText={(t) => {
                 setPhone(t);
@@ -171,11 +157,11 @@ export default function RegisterScreen() {
           </View>
 
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Şifre (min. 6 karakter)"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={password}
               onChangeText={(t) => {
                 setPassword(t);
@@ -188,11 +174,11 @@ export default function RegisterScreen() {
           </View>
 
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Şifre Tekrar"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={confirmPassword}
               onChangeText={(t) => {
                 setConfirmPassword(t);
@@ -212,7 +198,7 @@ export default function RegisterScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.surface} />
             ) : (
               <Text style={styles.registerButtonText}>Kayıt Ol</Text>
             )}
@@ -232,7 +218,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   scrollContentDesktop: {
     width: '100%',
@@ -253,48 +239,20 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
-  logoWrap: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: '#fff5f5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginBottom: 12,
-    overflow: 'hidden',
-  },
-  brandImage: {
-    width: 88,
-    height: 88,
-  },
-  brand: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#ff3b30',
-    marginBottom: 4,
-    letterSpacing: -0.3,
-  },
   title: {
     fontSize: 26,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 6,
-  },
-  tagline: {
-    fontSize: 14,
-    color: '#555',
-    marginBottom: 8,
-    lineHeight: 20,
   },
   subtitle: {
     fontSize: 15,
-    color: '#888',
+    color: colors.muted,
   },
   form: {
     width: '100%',
@@ -302,7 +260,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     marginBottom: 16,
     paddingHorizontal: 16,
@@ -314,10 +272,10 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   registerButton: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 56,
     justifyContent: 'center',
@@ -328,7 +286,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   registerButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 18,
     fontWeight: '600',
   },
@@ -338,14 +296,14 @@ const styles = StyleSheet.create({
   },
   loginLinkText: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
   },
   loginLinkBold: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontWeight: '600',
   },
   errorText: {
-    color: '#c62828',
+    color: colors.danger,
     fontSize: 14,
     marginBottom: 8,
     textAlign: 'center',

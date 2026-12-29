@@ -20,6 +20,7 @@ import { wsClient } from '../services/ws';
 import { useIsDesktop } from '../lib/responsive';
 import { Conversation } from '../types';
 import { CONVERSATION_LOCAL_UPSERT, type ConversationUpsertPayload } from '../lib/conversationEvents';
+import { colors } from '../theme';
 
 type Props = {
   onOpen: (conversation: Conversation) => void;
@@ -196,7 +197,7 @@ export function ConversationList({ onOpen, onDeleted, activeKey }: Props) {
           <Image source={{ uri: item.listingImage }} style={styles.listingImage} />
         ) : (
           <View style={[styles.listingImage, styles.noImage]}>
-            <Ionicons name="image-outline" size={24} color="#ccc" />
+            <Ionicons name="image-outline" size={24} color={colors.faint} />
           </View>
         )}
       </View>
@@ -228,7 +229,7 @@ export function ConversationList({ onOpen, onDeleted, activeKey }: Props) {
           onPress={() => confirmDeleteConversation(item)}
           accessibilityLabel="Sohbeti sil"
         >
-          <Ionicons name="trash-outline" size={18} color="#999" />
+          <Ionicons name="trash-outline" size={18} color={colors.muted} />
         </TouchableOpacity>
       ) : null}
     </TouchableOpacity>
@@ -237,7 +238,7 @@ export function ConversationList({ onOpen, onDeleted, activeKey }: Props) {
   if (loading) {
     return (
       <SafeAreaView style={styles.centerContainer} edges={['top', 'left', 'right']}>
-        <ActivityIndicator size="large" color="#ff3b30" />
+        <ActivityIndicator size="large" color={colors.brand} />
       </SafeAreaView>
     );
   }
@@ -259,7 +260,7 @@ export function ConversationList({ onOpen, onDeleted, activeKey }: Props) {
         }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Ionicons name="chatbubbles-outline" size={64} color="#ccc" />
+            <Ionicons name="chatbubbles-outline" size={64} color={colors.faint} />
             <Text style={styles.emptyText}>Henüz mesajınız yok</Text>
             <Text style={styles.emptySubtext}>
               İlanlar üzerinden satıcılarla iletişime geçin
@@ -274,7 +275,7 @@ export function ConversationList({ onOpen, onDeleted, activeKey }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   centerContainer: {
     flex: 1,
@@ -285,21 +286,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   conversationItem: {
     flexDirection: 'row',
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: colors.field,
   },
   conversationItemActive: {
-    backgroundColor: '#fff1f0',
+    backgroundColor: colors.brandSoft,
   },
   deleteButton: {
     justifyContent: 'center',
@@ -314,7 +315,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   noImage: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -329,16 +330,16 @@ const styles = StyleSheet.create({
   otherUserName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     flex: 1,
   },
   time: {
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
   },
   listingTitle: {
     fontSize: 13,
-    color: '#666',
+    color: colors.text,
     marginBottom: 4,
   },
   lastMessageRow: {
@@ -348,11 +349,11 @@ const styles = StyleSheet.create({
   },
   lastMessage: {
     fontSize: 14,
-    color: '#999',
+    color: colors.muted,
     flex: 1,
   },
   unreadBadge: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -362,7 +363,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   unreadText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -378,12 +379,12 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#666',
+    color: colors.text,
     marginTop: 16,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#999',
+    color: colors.muted,
     marginTop: 8,
     textAlign: 'center',
   },

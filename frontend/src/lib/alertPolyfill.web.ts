@@ -17,7 +17,7 @@ Alert.alert = (title: string, message?: string, buttons?: AlertButton[]) => {
 
   const list: AlertButton[] = buttons?.length ? buttons : [{ text: 'Tamam' }];
   for (const button of list) {
-    const color = button.style === 'cancel' ? '#666' : button.style === 'destructive' ? '#c62828' : '#ff3b30';
+    const color = button.style === 'cancel' ? '#666' : button.style === 'destructive' ? '#b3261e' : '#de3226';
     const node = text(
       'button',
       button.text ?? 'Tamam',

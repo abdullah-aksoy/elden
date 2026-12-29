@@ -28,6 +28,7 @@ import {
   useIsDesktop,
   useListingGrid,
 } from '../../src/lib/responsive';
+import { colors } from '../../src/theme';
 
 /** Masaüstünde filtre sütunu ve ilanlarla arasındaki boşluk. */
 const SIDEBAR_WIDTH = 300;
@@ -45,7 +46,7 @@ export default function SearchScreen() {
   const [searchText, setSearchText] = useState('');
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selectedCondition, setSelectedCondition] = useState('all');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -81,9 +82,9 @@ export default function SearchScreen() {
 
   // Masaüstünde arama kutusu üst menüdedir ve metni adresteki `q` ile gönderir.
   useEffect(() => {
-    if (!isDesktop) return;
-    setSearchText(q ?? '');
-    void handleSearch(q ?? '');
+    // Mobilde de sayfa boş açılmasın: ilk girişte bütün ilanlar gelir.
+    if (isDesktop) setSearchText(q ?? '');
+    void handleSearch(isDesktop ? (q ?? '') : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- filtreler yalnızca "Ara" ile uygulanır
   }, [isDesktop, q]);
 
@@ -182,7 +183,7 @@ export default function SearchScreen() {
           <TextInput
             style={styles.priceInput}
             placeholder="Min"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={minPrice}
             onChangeText={setMinPrice}
             keyboardType="numeric"
@@ -191,7 +192,7 @@ export default function SearchScreen() {
           <TextInput
             style={styles.priceInput}
             placeholder="Max"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={maxPrice}
             onChangeText={setMaxPrice}
             keyboardType="numeric"
@@ -234,10 +235,10 @@ export default function SearchScreen() {
             activeOpacity={0.8}
           >
             {locationLoading ? (
-              <ActivityIndicator size="small" color="#ff3b30" />
+              <ActivityIndicator size="small" color={colors.brand} />
             ) : (
               <>
-                <Ionicons name="navigate" size={20} color="#ff3b30" />
+                <Ionicons name="navigate" size={20} color={colors.brand} />
                 <Text style={styles.locationGpsButtonText}>Mevcut konuma göre ara</Text>
               </>
             )}
@@ -255,8 +256,14 @@ export default function SearchScreen() {
         onDistrictChange={setDistrict}
       />
 
-      <TouchableOpacity style={styles.searchButton} onPress={() => void handleSearch()}>
-        <Ionicons name="search" size={20} color="#fff" />
+      <TouchableOpacity
+        style={styles.searchButton}
+        onPress={() => {
+          setFiltersOpen(false);
+          void handleSearch();
+        }}
+      >
+        <Ionicons name="search" size={20} color={colors.surface} />
         <Text style={styles.searchButtonText}>Ara</Text>
       </TouchableOpacity>
     </>
@@ -264,7 +271,7 @@ export default function SearchScreen() {
 
   const results = loading ? (
     <View style={styles.loadingContainer}>
-      <ActivityIndicator size="large" color="#ff3b30" />
+      <ActivityIndicator size="large" color={colors.brand} />
     </View>
   ) : (
     <FlatList
@@ -277,7 +284,7 @@ export default function SearchScreen() {
       columnWrapperStyle={{ gap }}
       ListEmptyComponent={
         <View style={styles.emptyContainer}>
-          <Ionicons name="search-outline" size={64} color="#ccc" />
+          <Ionicons name="search-outline" size={64} color={colors.faint} />
           <Text style={styles.emptyText}>
             {searchText ||
             minPrice ||
@@ -320,38 +327,38 @@ export default function SearchScreen() {
           activeOpacity={0.8}
           hitSlop={10}
         >
-          <Ionicons name={filtersOpen ? 'chevron-up' : 'chevron-down'} size={22} color="#333" />
-          <Text style={styles.headerToggleText}>{filtersOpen ? 'Kapat' : 'Filtre'}</Text>
+          <Ionicons name={filtersOpen ? 'chevron-up' : 'options-outline'} size={22} color={colors.ink} />
+          <Text style={styles.headerToggleText}>{filtersOpen ? 'Kapat' : 'Filtrele'}</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color="#999" style={styles.searchIcon} />
+          <Ionicons name="search" size={20} color={colors.muted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder="Ne arıyorsunuz?"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={searchText}
             onChangeText={setSearchText}
             onSubmitEditing={() => void handleSearch()}
             returnKeyType="search"
           />
           {searchText.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchText('')}>
-              <Ionicons name="close-circle" size={20} color="#999" />
+            <TouchableOpacity
+              onPress={() => {
+                setSearchText('');
+                void handleSearch('');
+              }}
+            >
+              <Ionicons name="close-circle" size={20} color={colors.muted} />
             </TouchableOpacity>
           )}
         </View>
 
         {filtersOpen ? (
           filters
-        ) : (
-          <TouchableOpacity style={styles.searchButtonCompact} onPress={() => void handleSearch()}>
-            <Ionicons name="search" size={20} color="#fff" />
-            <Text style={styles.searchButtonText}>Ara</Text>
-          </TouchableOpacity>
-        )}
+        ) : null}
       </View>
 
       {results}
@@ -362,13 +369,13 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   header: {
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -376,7 +383,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   headerToggle: {
     flexDirection: 'row',
@@ -385,24 +392,24 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: colors.line,
   },
   headerToggleText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#333',
+    color: colors.ink,
   },
   searchSection: {
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 16,
     height: 48,
@@ -413,12 +420,12 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   filterLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#555',
+    color: colors.text,
     marginBottom: 8,
     marginTop: 4,
   },
@@ -433,16 +440,16 @@ const styles = StyleSheet.create({
   priceInput: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 16,
     height: 48,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   priceSeparator: {
     fontSize: 16,
-    color: '#999',
+    color: colors.muted,
     fontWeight: '500',
   },
   conditionGrid: {
@@ -458,25 +465,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 12,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: colors.line,
   },
   conditionChipActive: {
-    backgroundColor: '#ff3b30',
-    borderColor: '#ff3b30',
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
   },
   conditionText: {
     fontSize: 13,
-    color: '#555',
+    color: colors.text,
     textAlign: 'center',
     fontWeight: '500',
   },
   conditionTextActive: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
   },
   locationGpsButton: {
@@ -484,10 +491,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     height: 48,
     paddingHorizontal: 14,
   },
@@ -497,11 +504,11 @@ const styles = StyleSheet.create({
   locationGpsButtonText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#ff3b30',
+    color: colors.brand,
   },
   locationHint: {
     fontSize: 12,
-    color: '#888',
+    color: colors.muted,
     marginTop: 8,
     marginBottom: 4,
     lineHeight: 17,
@@ -510,22 +517,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ff3b30',
-    borderRadius: 12,
-    height: 48,
-    marginTop: 12,
-  },
-  searchButtonCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 48,
     marginTop: 12,
   },
   searchButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 8,
@@ -566,13 +564,13 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
-    backgroundColor: '#fff',
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
   sidebarTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#1a1a1a',
+    color: colors.ink,
   },
   desktopResults: {
     flex: 1,
@@ -581,7 +579,7 @@ const styles = StyleSheet.create({
   desktopHeading: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#1a1a1a',
+    color: colors.ink,
     marginTop: 24,
     marginBottom: 16,
   },
@@ -591,7 +589,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#999',
+    color: colors.muted,
     marginTop: 16,
     textAlign: 'center',
     paddingHorizontal: 32,
