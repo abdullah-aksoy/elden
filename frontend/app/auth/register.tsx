@@ -12,6 +12,7 @@ import {
   Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../src/services/api';
@@ -44,6 +45,7 @@ export default function RegisterScreen() {
   const [errorText, setErrorText] = useState<string | null>(null);
   const { register, login } = useAuth();
   const router = useRouter();
+  const isDesktop = useIsDesktop();
 
   const goToLogin = () => router.replace('/auth/login');
 
@@ -93,20 +95,24 @@ export default function RegisterScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={goToLogin}>
             <Ionicons name="arrow-back" size={24} color="#333" />
           </TouchableOpacity>
-          <View style={styles.logoWrap}>
-            <Image
-              source={require('../../assets/images/elden-logo.png')}
-              style={styles.brandImage}
-              resizeMode="contain"
-              accessibilityLabel="Elden logosu"
-            />
-          </View>
-          <Text style={styles.brand}>Elden</Text>
+          {isDesktop ? null : (
+            <>
+              <View style={styles.logoWrap}>
+                <Image
+                  source={require('../../assets/images/elden-logo.png')}
+                  style={styles.brandImage}
+                  resizeMode="contain"
+                  accessibilityLabel="Elden logosu"
+                />
+              </View>
+              <Text style={styles.brand}>Elden</Text>
+            </>
+          )}
           <Text style={styles.title}>Hesap Oluştur</Text>
           <Text style={styles.tagline}>İkinci el alım satım — ücretsiz kayıt</Text>
           <Text style={styles.subtitle}>Bilgilerinizi girin, hemen ilan verin</Text>
@@ -227,6 +233,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  scrollContentDesktop: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    paddingTop: 24,
   },
   scrollContent: {
     flexGrow: 1,

@@ -11,11 +11,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { authAPI } from '../../src/services/api';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
+  const isDesktop = useIsDesktop();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = useMemo(() => {
     const t = params.token;
@@ -57,7 +59,7 @@ export default function ResetPasswordScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()} hitSlop={12}>
             <Ionicons name="arrow-back" size={24} color="#333" />
@@ -112,6 +114,13 @@ export default function ResetPasswordScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
+  scrollContentDesktop: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    paddingTop: 24,
+  },
   scrollContent: { flexGrow: 1, padding: 24, paddingTop: 60 },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
   backButton: {

@@ -11,11 +11,14 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { isAxiosError } from 'axios';
+import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { authAPI } from '../../src/services/api';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const isDesktop = useIsDesktop();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
@@ -38,8 +41,9 @@ export default function ForgotPasswordScreen() {
     try {
       await authAPI.forgotPassword(e);
       setDone(true);
-    } catch {
-      setErrorText('İstek başarısız. Tekrar deneyin.');
+    } catch (err) {
+      const detail = isAxiosError(err) ? err.response?.data?.detail : null;
+      setErrorText(typeof detail === 'string' ? detail : 'İstek başarısız. Tekrar deneyin.');
     } finally {
       setLoading(false);
     }
@@ -47,7 +51,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()} hitSlop={12}>
             <Ionicons name="arrow-back" size={24} color="#333" />
@@ -87,6 +91,13 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
+  scrollContentDesktop: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    paddingTop: 24,
+  },
   scrollContent: { flexGrow: 1, padding: 24, paddingTop: 60 },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
   backButton: {

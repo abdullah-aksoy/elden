@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsDesktop } from './responsive';
 
 /** İkon + etiket satırı (padding hariç). */
 const TAB_BAR_ROW = 50;
@@ -22,7 +23,8 @@ export function tabContentBottomPadding(insetBottom: number): number {
 
 export function useTabContentBottomPadding(): number {
   const { bottom } = useSafeAreaInsets();
-  return tabContentBottomPadding(bottom);
+  const isDesktop = useIsDesktop();
+  return isDesktop ? 40 : tabContentBottomPadding(bottom);
 }
 
 export function useTabBarStyleProps() {

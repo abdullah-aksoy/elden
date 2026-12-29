@@ -12,6 +12,7 @@ import {
   Image,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../src/services/api';
@@ -39,6 +40,7 @@ export default function LoginScreen() {
   const [errorText, setErrorText] = useState<string | null>(null);
   const { login } = useAuth();
   const router = useRouter();
+  const isDesktop = useIsDesktop();
   const { registered } = useLocalSearchParams<{ registered?: string }>();
 
   const handleLogin = async () => {
@@ -72,19 +74,23 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={styles.iconContainer}>
-            <Image
-              source={require('../../assets/images/elden-logo.png')}
-              style={styles.brandImage}
-              resizeMode="contain"
-              accessibilityLabel="Elden logosu"
-            />
-          </View>
-          <Text style={styles.title}>Elden</Text>
-          <Text style={styles.tagline}>İkinci el alım satım platformu</Text>
-          <Text style={styles.subtitle}>Hesabınıza giriş yapın</Text>
+          {isDesktop ? null : (
+            <>
+              <View style={styles.iconContainer}>
+                <Image
+                  source={require('../../assets/images/elden-logo.png')}
+                  style={styles.brandImage}
+                  resizeMode="contain"
+                  accessibilityLabel="Elden logosu"
+                />
+              </View>
+              <Text style={styles.title}>Elden</Text>
+              <Text style={styles.tagline}>İkinci el alım satım platformu</Text>
+            </>
+          )}
+          <Text style={[styles.subtitle, isDesktop && styles.subtitleDesktop]}>Hesabınıza giriş yapın</Text>
         </View>
 
         <View style={styles.form}>
@@ -161,6 +167,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
   },
+  scrollContentDesktop: {
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    paddingTop: 24,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -197,6 +210,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 10,
     paddingHorizontal: 12,
+  },
+  subtitleDesktop: {
+    alignSelf: 'flex-start',
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#1a1a1a',
   },
   subtitle: {
     fontSize: 16,

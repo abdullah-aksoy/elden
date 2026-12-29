@@ -20,6 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { listingAPI } from '../../src/services/api';
 import { markListingJustPublished } from '../../src/lib/listingPublishFeedback';
+import { FORM_MAX_WIDTH, useIsDesktop } from '../../src/lib/responsive';
 import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPicker';
 import { uploadImageToR2 } from '../../src/lib/uploads';
 import { useAuth } from '../../src/contexts/AuthContext';
@@ -65,6 +66,7 @@ export default function AddListingScreen() {
   const [locationGpsAcquired, setLocationGpsAcquired] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const isDesktop = useIsDesktop();
   const tabBottomPad = useTabContentBottomPadding();
 
   useEffect(() => {
@@ -85,7 +87,7 @@ export default function AddListingScreen() {
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('izin Gerekli', 'Galeri erişimi için izin vermeniz gerekiyor');
+      Alert.alert('İzin Gerekli', 'Galeri erişimi için izin vermeniz gerekiyor');
       return;
     }
 
@@ -109,7 +111,7 @@ export default function AddListingScreen() {
         setImages([...images, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
-        Alert.alert('Hata', `Resim yuklenemedi${info}`);
+        Alert.alert('Hata', `Resim yüklenemedi${info}`);
       }
     }
   };
@@ -122,7 +124,7 @@ export default function AddListingScreen() {
 
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('izin Gerekli', 'Kamera erişimi için izin vermeniz gerekiyor');
+      Alert.alert('İzin Gerekli', 'Kamera erişimi için izin vermeniz gerekiyor');
       return;
     }
 
@@ -145,7 +147,7 @@ export default function AddListingScreen() {
         setImages([...images, url]);
       } catch (e: any) {
         const info = e?.info ? ` (${String(e.info)})` : '';
-        Alert.alert('Hata', `Resim yuklenemedi${info}`);
+        Alert.alert('Hata', `Resim yüklenemedi${info}`);
       }
     }
   };
@@ -218,7 +220,7 @@ export default function AddListingScreen() {
     }
     const priceNum = Number(String(price).replace(',', '.'));
     if (!Number.isFinite(priceNum) || priceNum < 0 || priceNum > MAX_PRICE) {
-      Alert.alert('Hata', `Fiyat 0 ile ${MAX_PRICE.toLocaleString('tr-TR')} arasinda olmali.`);
+      Alert.alert('Hata', `Fiyat 0 ile ${MAX_PRICE.toLocaleString('tr-TR')} arasında olmalı.`);
       return;
     }
 
@@ -284,14 +286,14 @@ export default function AddListingScreen() {
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.header}>
+        <View style={[styles.header, isDesktop && styles.desktopForm, isDesktop && styles.headerDesktop]}>
           <Text style={styles.headerTitle}>İlan Ekle</Text>
         </View>
 
         <ScrollView
           style={styles.content}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: tabBottomPad }}
+          contentContainerStyle={[isDesktop && styles.desktopForm, { paddingBottom: tabBottomPad }]}
           keyboardShouldPersistTaps="handled"
         >
           <Text style={styles.sectionTitle}>Resimler ({images.length}/10)</Text>
@@ -309,18 +311,20 @@ export default function AddListingScreen() {
             ))}
             <TouchableOpacity style={styles.addImageButton} onPress={pickImage}>
               <Ionicons name="image-outline" size={32} color="#666" />
-              <Text style={styles.addImageText}>Galeri</Text>
+              <Text style={styles.addImageText}>{isDesktop ? 'Fotoğraf ekle' : 'Galeri'}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.addImageButton} onPress={takePhoto}>
-              <Ionicons name="camera-outline" size={32} color="#666" />
-              <Text style={styles.addImageText}>Fotoğraf</Text>
-            </TouchableOpacity>
+            {isDesktop ? null : (
+              <TouchableOpacity style={styles.addImageButton} onPress={takePhoto}>
+                <Ionicons name="camera-outline" size={32} color="#666" />
+                <Text style={styles.addImageText}>Fotoğraf</Text>
+              </TouchableOpacity>
+            )}
           </ScrollView>
 
           <Text style={styles.sectionTitle}>Başlık</Text>
           <TextInput
             style={styles.input}
-            placeholder="Orn: iPhone 13 Pro 256GB"
+            placeholder="Örn: iPhone 13 Pro 256GB"
             placeholderTextColor="#999"
             value={title}
             onChangeText={setTitle}
@@ -380,37 +384,41 @@ export default function AddListingScreen() {
 
           <Text style={styles.sectionTitle}>Konum *</Text>
           <View style={styles.locationSection}>
-            <TouchableOpacity
-              style={[
-                styles.locationButton,
-                loadingLocation && styles.buttonDisabled,
-                locationGpsAcquired && !loadingLocation && styles.locationButtonSuccess,
-              ]}
-              onPress={getCurrentLocation}
-              disabled={loadingLocation}
-            >
-              {loadingLocation ? (
-                <ActivityIndicator size="small" color="#ff3b30" />
-              ) : (
-                <>
-                  <Ionicons
-                    name={locationGpsAcquired ? 'checkmark-circle' : 'navigate'}
-                    size={20}
-                    color={locationGpsAcquired ? '#2e7d32' : '#ff3b30'}
-                  />
-                  <Text
-                    style={[
-                      styles.locationButtonText,
-                      locationGpsAcquired && styles.locationButtonTextSuccess,
-                    ]}
-                  >
-                    {locationGpsAcquired ? 'Konum alındı' : 'Mevcut Konumu Al'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-            
-            <Text style={styles.orText}>veya listeden il / ilçe seçin</Text>
+            {Platform.OS === 'web' ? null : (
+              <>
+                <TouchableOpacity
+                  style={[
+                    styles.locationButton,
+                    loadingLocation && styles.buttonDisabled,
+                    locationGpsAcquired && !loadingLocation && styles.locationButtonSuccess,
+                  ]}
+                  onPress={getCurrentLocation}
+                  disabled={loadingLocation}
+                >
+                  {loadingLocation ? (
+                    <ActivityIndicator size="small" color="#ff3b30" />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name={locationGpsAcquired ? 'checkmark-circle' : 'navigate'}
+                        size={20}
+                        color={locationGpsAcquired ? '#2e7d32' : '#ff3b30'}
+                      />
+                      <Text
+                        style={[
+                          styles.locationButtonText,
+                          locationGpsAcquired && styles.locationButtonTextSuccess,
+                        ]}
+                      >
+                        {locationGpsAcquired ? 'Konum alındı' : 'Mevcut Konumu Al'}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <Text style={styles.orText}>veya listeden il / ilçe seçin</Text>
+              </>
+            )}
 
             <ProvinceDistrictPicker
               city={city}
@@ -451,6 +459,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  desktopForm: {
+    width: '100%',
+    maxWidth: FORM_MAX_WIDTH,
+    alignSelf: 'center',
+  },
+  headerDesktop: {
+    paddingHorizontal: 0,
+    paddingTop: 24,
+    borderBottomWidth: 0,
   },
   header: {
     paddingHorizontal: 16,

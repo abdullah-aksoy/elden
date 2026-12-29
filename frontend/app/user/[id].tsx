@@ -21,6 +21,11 @@ import { userAPI, listingAPI, ratingAPI } from '../../src/services/api';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { User, Listing, Rating } from '../../src/types';
 import { ListingCard } from '../../src/components/ListingCard';
+import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop, useListingGrid } from '../../src/lib/responsive';
+
+/** Masaüstünde profil sütunu ve sağındaki içerikle arasındaki boşluk. */
+const SIDEBAR_WIDTH = 280;
+const SIDEBAR_GAP = 24;
 
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,6 +39,8 @@ export default function UserProfileScreen() {
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [replyModalKeyboardPad, setReplyModalKeyboardPad] = useState(0);
   const router = useRouter();
+  const isDesktop = useIsDesktop();
+  const { columns, gap, cardWidth } = useListingGrid(isDesktop ? SIDEBAR_WIDTH + SIDEBAR_GAP + 34 : 0);
   const { user: authUser } = useAuth();
 
   const fetchUserData = useCallback(async () => {
@@ -149,8 +156,8 @@ export default function UserProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]}>
+      <View style={[styles.header, isDesktop && styles.headerDesktop]}>
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
@@ -158,8 +165,9 @@ export default function UserProfileScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView>
-        <View style={styles.profileSection}>
+      <ScrollView contentContainerStyle={isDesktop && styles.desktopPage}>
+        <View style={isDesktop && styles.desktopSide}>
+        <View style={[styles.profileSection, isDesktop && styles.profileSectionDesktop]}>
           <View style={styles.avatarContainer}>
             {user.avatar ? (
               <Image source={{ uri: user.avatar }} style={styles.avatar} />
@@ -187,6 +195,9 @@ export default function UserProfileScreen() {
           </View>
         </View>
 
+        </View>
+
+        <View style={isDesktop && styles.desktopMain}>
         <View style={styles.tabsContainer}>
           <TouchableOpacity
             style={[styles.tab, selectedTab === 'listings' && styles.tabActive]}
@@ -215,10 +226,11 @@ export default function UserProfileScreen() {
           ) : (
             <FlatList
               data={listings}
-              renderItem={({ item, index }) => (
-                <View style={{ flex: 1, marginLeft: index % 2 === 0 ? 0 : 8, marginRight: index % 2 === 0 ? 8 : 0, marginBottom: 16 }}>
+              renderItem={({ item }) => (
+                <View style={{ width: cardWidth, marginBottom: 16 }}>
                   <ListingCard
                     listing={item}
+                    width={cardWidth}
                     onPress={() => router.push(`/listing/${item.id}`)}
                     onFavoritePress={() => handleFavorite(item.id, item.isFavorited)}
                     statusBadge={item.status === 'satıldı' ? 'Satıldı' : undefined}
@@ -226,7 +238,9 @@ export default function UserProfileScreen() {
                 </View>
               )}
               keyExtractor={(item) => item.id}
-              numColumns={2}
+              key={columns}
+              numColumns={columns}
+              columnWrapperStyle={{ gap }}
               contentContainerStyle={styles.listingsGrid}
               scrollEnabled={false}
             />
@@ -289,7 +303,8 @@ export default function UserProfileScreen() {
           </View>
         )}
 
-        <View style={{ height: 40 }} />
+        {isDesktop ? null : <View style={{ height: 40 }} />}
+        </View>
       </ScrollView>
 
       <Modal visible={!!replyModalRatingId} animationType="slide" transparent>
@@ -306,7 +321,7 @@ export default function UserProfileScreen() {
             keyboardDismissMode="on-drag"
             bounces={false}
             showsVerticalScrollIndicator={false}
-            style={styles.replyModalScroll}
+            style={[styles.replyModalScroll, isDesktop && styles.replyModalDesktop]}
             contentContainerStyle={styles.replyModalScrollContent}
           >
             <View style={styles.replyModalCard}>
@@ -370,10 +385,52 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
   },
+  headerDesktop: {
+    width: '100%',
+    maxWidth: PAGE_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_PADDING,
+    borderBottomWidth: 0,
+  },
+  replyModalDesktop: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+  },
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#333',
+  },
+  desktopPage: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SIDEBAR_GAP,
+    width: '100%',
+    maxWidth: PAGE_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: PAGE_PADDING,
+    paddingTop: 24,
+    paddingBottom: 40,
+  },
+  desktopSide: {
+    width: SIDEBAR_WIDTH,
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    borderRadius: 16,
+    backgroundColor: '#fff',
+  },
+  desktopMain: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    borderColor: '#e8e8e8',
+    borderRadius: 16,
+    backgroundColor: '#fff',
+    overflow: 'hidden',
+  },
+  profileSectionDesktop: {
+    borderBottomWidth: 0,
   },
   profileSection: {
     alignItems: 'center',

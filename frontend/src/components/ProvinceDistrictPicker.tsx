@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { fetchProvinces, fetchDistrictsForProvince, ProvinceRow, DistrictRow } from '../services/turkiyeApi';
+import { useIsDesktop } from '../lib/responsive';
 
 const SCREEN_H = Dimensions.get('window').height;
 const MODAL_LIST_MIN_H = Math.round(SCREEN_H * 0.45);
@@ -124,6 +125,7 @@ export function ProvinceDistrictPicker({
     return districts.filter((d) => norm(d.name).includes(q));
   }, [districts, distQuery]);
 
+  const isDesktop = useIsDesktop();
   const labelStyle = compact ? styles.labelCompact : styles.label;
   const rowStyle = compact ? styles.rowCompact : styles.row;
 
@@ -184,8 +186,8 @@ export function ProvinceDistrictPicker({
       </View>
 
       <Modal visible={provModal} animationType="slide" transparent onRequestClose={() => setProvModal(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setProvModal(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.modalOverlay, isDesktop && styles.modalOverlayDesktop]} onPress={() => setProvModal(false)}>
+          <Pressable style={[styles.modalCard, isDesktop && styles.modalCardDesktop]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>İl seçin</Text>
               <TouchableOpacity onPress={() => setProvModal(false)} hitSlop={12}>
@@ -219,8 +221,8 @@ export function ProvinceDistrictPicker({
       </Modal>
 
       <Modal visible={distModal} animationType="slide" transparent onRequestClose={() => setDistModal(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setDistModal(false)}>
-          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.modalOverlay, isDesktop && styles.modalOverlayDesktop]} onPress={() => setDistModal(false)}>
+          <Pressable style={[styles.modalCard, isDesktop && styles.modalCardDesktop]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>İlçe seçin</Text>
               <TouchableOpacity onPress={() => setDistModal(false)} hitSlop={12}>
@@ -325,6 +327,14 @@ const styles = StyleSheet.create({
     maxHeight: '88%',
     paddingBottom: 24,
     overflow: 'hidden',
+  },
+  modalOverlayDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCardDesktop: {
+    width: 440,
+    borderRadius: 16,
   },
   modalListWrap: {
     minHeight: MODAL_LIST_MIN_H,
