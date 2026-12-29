@@ -74,7 +74,7 @@ export function DesktopImageViewer({ visible, onClose, ...nav }: Props & { visib
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.viewer}>
-        <Pressable style={styles.fill} onPress={onClose} focusable={false}>
+        <Pressable style={[styles.fill, styles.noOutline]} onPress={onClose}>
           <Image source={{ uri: images[index] }} style={styles.fill} resizeMode="contain" />
         </Pressable>
         <Arrows {...nav} />
@@ -91,6 +91,8 @@ export function DesktopImageViewer({ visible, onClose, ...nav }: Props & { visib
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
+  // Pencere açılınca odak buraya düşer; fotoğrafın çevresinde çerçeve çizilmesin.
+  noOutline: { outlineWidth: 0 },
   main: {
     width: '100%',
     aspectRatio: 4 / 3,
