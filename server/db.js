@@ -73,6 +73,7 @@ async function migrate() {
   }
   // CREATE TABLE IF NOT EXISTS var olan tabloya sütun eklemez.
   await addColumn("users", "token_version", "INT NOT NULL DEFAULT 0");
+  await addColumn("users", "is_demo", "TINYINT(1) NOT NULL DEFAULT 0");
 }
 
 module.exports = { db, isDuplicate, migrate };

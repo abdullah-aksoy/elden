@@ -436,3 +436,32 @@ test("eski veritabanına sütun eklenir", async () => {
   await require("../db").migrate();
   await t.call("GET", "/auth/me", { user: satici });
 });
+
+test("örnek ilanlar bir kez eklenir, yazışmaya kapalıdır ve tek seferde silinir", async () => {
+  const uye = await t.signUp("ornekuye");
+  const { seedDemo } = require("../lib/demo");
+  await seedDemo();
+  await seedDemo();
+  const { user: admin, token } = await t.call("POST", "/auth/login", {
+    json: { email: "yonetici@example.com", password: "secret1" },
+  });
+  const yonetici = { ...admin, token };
+  assert.equal((await t.call("GET", "/admin/demo", { user: yonetici })).listings, 48);
+  const [demo] = await t.call("GET", `/listings?search=${encodeURIComponent("Mor ukulele")}`);
+  assert.equal(demo.isDemo, true);
+  assert.match(demo.sellerName, /\(örnek\)$/);
+  assert.match(demo.description, /^Örnek ilandır/);
+  assert.equal((await fetch(demo.images[0])).headers.get("content-type"), "image/jpeg");
+  const mesaj = { listingId: demo.id, receiverId: demo.sellerId, text: "Merhaba" };
+  await t.call("POST", "/messages", { user: uye, json: mesaj, status: 403 });
+  await t.call("POST", `/listings/${demo.id}/purchase-request`, { user: uye, status: 403 });
+  await t.call("POST", "/questions", { user: uye, json: { listingId: demo.id, text: "Kaç yıllık?" }, status: 403 });
+  await t.call("POST", "/auth/login", { json: { email: "ornek1@elden.invalid", password: "!" }, status: 401 });
+  await t.call("DELETE", "/admin/demo", { user: uye, status: 403 });
+  const gercek = await ilan();
+  assert.equal((await t.call("GET", `/listings/${gercek}`)).isDemo, false);
+  await t.call("DELETE", "/admin/demo", { user: yonetici });
+  await seedDemo();
+  assert.equal((await t.call("GET", "/admin/demo", { user: yonetici })).listings, 0);
+  await t.call("GET", `/listings/${gercek}`);
+});

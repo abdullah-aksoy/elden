@@ -3,7 +3,7 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
-const { assertNotBlocked } = require("../lib/blocks");
+const { assertCanContact } = require("../lib/blocks");
 const { notify } = require("../lib/events");
 const { HttpError, body, checkId, newId, rateLimit } = require("../lib/http");
 const { findListing, isActive } = require("../lib/listings");
@@ -46,7 +46,7 @@ router.post("/questions", rateLimit(20), requireUser, async (req, res) => {
   const listing = await findListing(input.source.listingId);
   if (!isActive(listing)) throw new HttpError(400, "İlan satışta olmadığı için soru-cevap kapalı");
   if (listing.seller_id === req.user.id) throw new HttpError(400, "Kendi ilanınıza soru soramazsınız");
-  await assertNotBlocked(req.user.id, listing.seller_id);
+  await assertCanContact(req.user.id, listing.seller_id);
   if (text.length < 2) throw new HttpError(400, "Metin geçersiz");
   const id = newId();
   await db.run("INSERT INTO questions SET ?", [

@@ -3,7 +3,7 @@
 const { Router } = require("express");
 const { db } = require("../db");
 const { requireUser } = require("../lib/auth");
-const { assertNotBlocked } = require("../lib/blocks");
+const { assertCanContact } = require("../lib/blocks");
 const { notify } = require("../lib/events");
 const { HttpError, body, checkId, newId } = require("../lib/http");
 const { firstImage, findListing, findOwnListing, isActive } = require("../lib/listings");
@@ -98,7 +98,7 @@ router.post("/listings/:id/purchase-request", requireUser, async (req, res) => {
   if (listing.seller_id === req.user.id) {
     throw new HttpError(400, "Kendi ilanınız için talep oluşturamazsınız");
   }
-  await assertNotBlocked(req.user.id, listing.seller_id);
+  await assertCanContact(req.user.id, listing.seller_id);
   const id = newId();
   const existing = await db.tx(async (tx) => {
     // İlan kilitlenir: çift tıklama iki talep oluşturmaz.

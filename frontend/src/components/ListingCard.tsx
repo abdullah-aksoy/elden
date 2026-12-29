@@ -27,6 +27,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({
   onFavoritePress,
   statusBadge,
 }) => {
+  const badge = statusBadge ?? (listing.isDemo ? 'Örnek ilan' : undefined);
   const promoted = Boolean((listing as any).isPromoted);
   return (
     <TouchableOpacity style={[styles.card, { width }, promoted && styles.promotedCard]} onPress={onPress} activeOpacity={0.7}>
@@ -48,10 +49,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             <Text style={styles.promotedBadgeText}>Öne çıkarıldı</Text>
           </View>
         ) : null}
-        {statusBadge ? (
+        {badge ? (
           <View style={styles.statusBadge}>
             <Text style={styles.statusBadgeText} numberOfLines={1}>
-              {statusBadge}
+              {badge}
             </Text>
           </View>
         ) : null}

@@ -682,9 +682,9 @@ export default function ListingDetailScreen() {
 
   const info = (
     <View style={styles.infoSection}>
-      {listingStatusLabel ? (
+      {listingStatusLabel || listing.isDemo ? (
         <View style={styles.statusPill}>
-          <Text style={styles.statusPillText}>{listingStatusLabel}</Text>
+          <Text style={styles.statusPillText}>{listingStatusLabel ?? 'Örnek ilan'}</Text>
         </View>
       ) : null}
       <Text style={styles.price}>
@@ -756,7 +756,7 @@ export default function ListingDetailScreen() {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Soru - Cevap</Text>
-          {!isOwner ? (
+          {!isOwner && !listing.isDemo ? (
             <TouchableOpacity style={styles.sectionBtn} onPress={() => requireLogin() && setAskModalVisible(true)} activeOpacity={0.85}>
               <Text style={styles.sectionBtnText} allowFontScaling={false}>
                 Sor
@@ -928,6 +928,10 @@ export default function ListingDetailScreen() {
           <Text style={[styles.footerDisabledText, { marginLeft: 6 }]}>Düzenleme kapalı</Text>
         </View>
       )}
+    </View>
+  ) : listing.isDemo ? (
+    <View style={isDesktop ? styles.footerDesktop : [styles.footer, { paddingBottom: 16 + insets.bottom }]}>
+      <Text style={styles.demoNote}>Bu bir örnek ilan. Satıcısına yazılamaz ve satın alınamaz.</Text>
     </View>
   ) : (
     <View style={isDesktop ? styles.footerDesktop : [styles.footer, { paddingBottom: 16 + insets.bottom }]}>
@@ -2002,6 +2006,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,
+  },
+  demoNote: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.text,
+    textAlign: 'center',
   },
   footerNote: {
     fontSize: 12,

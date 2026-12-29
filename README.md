@@ -29,6 +29,7 @@ Letgo tarzı ikinci el alım-satım deneyimi **yalnızca mobil** (iOS / Android)
 - **Fotoğraf ve videolar:** sunucuda `UPLOAD_DIR` altında durur, `/media` altından sunulur.
 - **Mobil uygulama:** `EXPO_PUBLIC_BACKEND_URL=https://elden.aaksoy.com` ile yeniden derlenmeli; eski derlemeler `/ws` aradığı için canlı mesaj alamaz.
 - **Yönetici:** `ADMIN_EMAILS` içindeki hesaplar gelen şikayetleri uygulamada görür (Profil, Hesap ayarları). E-postalar doğrulanmadığı için önce o adresle hesap açılmalı, sonra değişken girilmeli.
+- **Örnek ilanlar:** ilk açılışta 48 örnek ilan bir kez eklenir (`server/demo`). Yazışma ve satın alma kapalıdır. Yönetici ekranından tek seferde silinir, sonra geri gelmez. `DEMO_LISTINGS=0` ile hiç eklenmez.
 - **Testler:** gerçek bir MySQL/MariaDB ister. `TEST_DB_HOST`, `TEST_DB_USER`, `TEST_DB_PASSWORD`, `TEST_DB_NAME` (adı `_test` ile bitmeli, **içi silinir**) ile `npm test`.
 
 Aşağıdaki bölümler eski FastAPI + MongoDB sunucusunu anlatır.
