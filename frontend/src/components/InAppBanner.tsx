@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useIsDesktop } from '../lib/responsive';
 import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { colors } from '../theme';
 
 export type InAppBannerPayload = {
   title: string;
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
-  title: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 3 },
+  title: { color: colors.surface, fontSize: 14, fontWeight: '700', marginBottom: 3 },
   body: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '500' },
 });
 

@@ -22,6 +22,7 @@ import { useAuth } from '../../src/contexts/AuthContext';
 import { User, Listing, Rating } from '../../src/types';
 import { ListingCard } from '../../src/components/ListingCard';
 import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop, useListingGrid } from '../../src/lib/responsive';
+import { colors } from '../../src/theme';
 
 /** Masaüstünde profil sütunu ve sağındaki içerikle arasındaki boşluk. */
 const SIDEBAR_WIDTH = 280;
@@ -119,7 +120,7 @@ export default function UserProfileScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#ff3b30" />
+        <ActivityIndicator size="large" color={colors.brand} />
       </View>
     );
   }
@@ -159,7 +160,7 @@ export default function UserProfileScreen() {
     <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]}>
       <View style={[styles.header, isDesktop && styles.headerDesktop]}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#333" />
+          <Ionicons name="arrow-back" size={24} color={colors.ink} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Kullanıcı Profili</Text>
         <View style={{ width: 24 }} />
@@ -168,30 +169,32 @@ export default function UserProfileScreen() {
       <ScrollView contentContainerStyle={isDesktop && styles.desktopPage}>
         <View style={isDesktop && styles.desktopSide}>
         <View style={[styles.profileSection, isDesktop && styles.profileSectionDesktop]}>
-          <View style={styles.avatarContainer}>
+          <View style={isDesktop && styles.avatarDesktop}>
             {user.avatar ? (
               <Image source={{ uri: user.avatar }} style={styles.avatar} />
             ) : (
               <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                <Ionicons name="person" size={40} color="#fff" />
+                <Ionicons name="person" size={40} color={colors.surface} />
               </View>
             )}
           </View>
-          <Text style={styles.name}>{user.name}</Text>
-          {user.location?.city && (
-            <View style={styles.locationRow}>
-              <Ionicons name="location-outline" size={16} color="#666" />
-              <Text style={styles.location}>
-                {user.location.city}
-                {user.location.district && `, ${user.location.district}`}
+          <View style={isDesktop ? styles.identityDesktop : styles.identity}>
+            <Text style={styles.name}>{user.name}</Text>
+            {user.location?.city && (
+              <View style={styles.locationRow}>
+                <Ionicons name="location-outline" size={16} color={colors.text} />
+                <Text style={styles.location}>
+                  {user.location.city}
+                  {user.location.district && `, ${user.location.district}`}
+                </Text>
+              </View>
+            )}
+            <View style={styles.ratingContainer}>
+              <Ionicons name="star" size={16} color={colors.star} />
+              <Text style={styles.rating}>
+                {user.rating.average.toFixed(1)} ({user.rating.count} değerlendirme)
               </Text>
             </View>
-          )}
-          <View style={styles.ratingContainer}>
-            <Ionicons name="star" size={16} color="#ffc107" />
-            <Text style={styles.rating}>
-              {user.rating.average.toFixed(1)} ({user.rating.count} değerlendirme)
-            </Text>
           </View>
         </View>
 
@@ -220,7 +223,7 @@ export default function UserProfileScreen() {
         {selectedTab === 'listings' ? (
           listings.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="list-outline" size={64} color="#ccc" />
+              <Ionicons name="list-outline" size={64} color={colors.faint} />
               <Text style={styles.emptyText}>Henüz ilan yok</Text>
             </View>
           ) : (
@@ -249,7 +252,7 @@ export default function UserProfileScreen() {
           <View style={styles.ratingsContainer}>
             {ratings.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Ionicons name="star-outline" size={64} color="#ccc" />
+                <Ionicons name="star-outline" size={64} color={colors.faint} />
                 <Text style={styles.emptyText}>Henüz değerlendirme yok</Text>
               </View>
             ) : (
@@ -263,7 +266,7 @@ export default function UserProfileScreen() {
                           key={star}
                           name={star <= rating.rating ? 'star' : 'star-outline'}
                           size={16}
-                          color="#ffc107"
+                          color={colors.star}
                         />
                       ))}
                     </View>
@@ -290,7 +293,7 @@ export default function UserProfileScreen() {
                         setReplyDraft('');
                       }}
                     >
-                      <Ionicons name="chatbubble-ellipses-outline" size={16} color="#ff3b30" />
+                      <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.brand} />
                       <Text style={styles.replyCtaText}>Cevap yaz</Text>
                     </TouchableOpacity>
                   ) : null}
@@ -330,7 +333,7 @@ export default function UserProfileScreen() {
               <TextInput
                 style={styles.replyModalInput}
                 placeholder="Cevabınızı yazın"
-                placeholderTextColor="#999"
+                placeholderTextColor={colors.muted}
                 multiline
                 value={replyDraft}
                 onChangeText={setReplyDraft}
@@ -352,7 +355,7 @@ export default function UserProfileScreen() {
                   disabled={replySubmitting}
                 >
                   {replySubmitting ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.surface} />
                   ) : (
                     <Text style={styles.replyModalSubmitText}>Gönder</Text>
                   )}
@@ -369,7 +372,7 @@ export default function UserProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   centerContainer: {
     flex: 1,
@@ -383,7 +386,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   headerDesktop: {
     width: '100%',
@@ -400,7 +403,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   desktopPage: {
     flexDirection: 'row',
@@ -416,45 +419,55 @@ const styles = StyleSheet.create({
   desktopSide: {
     width: SIDEBAR_WIDTH,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
     borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   desktopMain: {
     flex: 1,
     minWidth: 0,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
     borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   profileSectionDesktop: {
+    flexDirection: 'column',
+    padding: 24,
     borderBottomWidth: 0,
   },
-  profileSection: {
-    alignItems: 'center',
-    padding: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+  identity: {
+    flex: 1,
   },
-  avatarContainer: {
-    marginBottom: 16,
+  identityDesktop: {
+    alignItems: 'center',
+  },
+  profileSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+  },
+  avatarDesktop: {
+    marginBottom: 4,
   },
   avatarPlaceholder: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     justifyContent: 'center',
     alignItems: 'center',
   },
   name: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 8,
   },
   locationRow: {
@@ -464,7 +477,7 @@ const styles = StyleSheet.create({
   },
   location: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginLeft: 4,
   },
   ratingContainer: {
@@ -473,13 +486,13 @@ const styles = StyleSheet.create({
   },
   rating: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginLeft: 4,
   },
   tabsContainer: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   tab: {
     flex: 1,
@@ -488,14 +501,14 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#ff3b30',
+    borderBottomColor: colors.brand,
   },
   tabText: {
     fontSize: 16,
-    color: '#666',
+    color: colors.text,
   },
   tabTextActive: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontWeight: '600',
   },
   emptyContainer: {
@@ -504,7 +517,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#999',
+    color: colors.muted,
     marginTop: 16,
   },
   listingsGrid: {
@@ -514,7 +527,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   ratingItem: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
@@ -528,43 +541,43 @@ const styles = StyleSheet.create({
   reviewerName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   starsRow: {
     flexDirection: 'row',
   },
   ratingComment: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginBottom: 8,
     lineHeight: 20,
   },
   ratingDate: {
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
   },
   sellerReplyBox: {
     marginTop: 10,
     padding: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#ff3b30',
+    borderLeftColor: colors.brand,
   },
   sellerReplyLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#ff3b30',
+    color: colors.brand,
     marginBottom: 4,
   },
   sellerReplyText: {
     fontSize: 14,
-    color: '#444',
+    color: colors.text,
     lineHeight: 20,
   },
   sellerReplyDate: {
     fontSize: 11,
-    color: '#999',
+    color: colors.muted,
     marginTop: 6,
   },
   replyCta: {
@@ -577,7 +590,7 @@ const styles = StyleSheet.create({
   replyCtaText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#ff3b30',
+    color: colors.brand,
   },
   replyModalBackdrop: {
     flex: 1,
@@ -592,30 +605,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   replyModalCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 20,
   },
   replyModalTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 6,
   },
   replyModalHint: {
     fontSize: 13,
-    color: '#666',
+    color: colors.text,
     marginBottom: 12,
   },
   replyModalInput: {
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     borderRadius: 10,
     padding: 12,
     minHeight: 100,
     textAlignVertical: 'top',
     fontSize: 15,
-    color: '#333',
+    color: colors.ink,
     marginBottom: 16,
   },
   replyModalActions: {
@@ -629,10 +642,10 @@ const styles = StyleSheet.create({
   },
   replyModalCancelText: {
     fontSize: 16,
-    color: '#666',
+    color: colors.text,
   },
   replyModalSubmit: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 10,
@@ -643,7 +656,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   replyModalSubmitText: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
     fontSize: 16,
   },

@@ -9,13 +9,14 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { API_BASE_URL } from '../../src/services/api';
+import { Logo } from '../../src/components/Logo';
+import { colors } from '../../src/theme';
 
 function loginErrorMessage(err: unknown): string {
   const e = err as { response?: { status?: number; data?: { detail?: unknown } }; code?: string; message?: string };
@@ -78,16 +79,8 @@ export default function LoginScreen() {
         <View style={styles.header}>
           {isDesktop ? null : (
             <>
-              <View style={styles.iconContainer}>
-                <Image
-                  source={require('../../assets/images/elden-logo.png')}
-                  style={styles.brandImage}
-                  resizeMode="contain"
-                  accessibilityLabel="Elden logosu"
-                />
-              </View>
-              <Text style={styles.title}>Elden</Text>
-              <Text style={styles.tagline}>İkinci el alım satım platformu</Text>
+              <Logo size={60} />
+              <Text style={styles.tagline}>İkinci el alım satım, komşudan güvenle</Text>
             </>
           )}
           <Text style={[styles.subtitle, isDesktop && styles.subtitleDesktop]}>Hesabınıza giriş yapın</Text>
@@ -95,11 +88,11 @@ export default function LoginScreen() {
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="mail-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="E-posta"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={email}
               onChangeText={onChangeEmail}
               keyboardType="email-address"
@@ -110,11 +103,11 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.inputContainer}>
-            <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+            <Ionicons name="lock-closed-outline" size={20} color={colors.text} style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Şifre"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={password}
               onChangeText={onChangePassword}
               secureTextEntry
@@ -138,7 +131,7 @@ export default function LoginScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.surface} />
             ) : (
               <Text style={styles.loginButtonText}>Giriş Yap</Text>
             )}
@@ -165,7 +158,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   scrollContentDesktop: {
     width: '100%',
@@ -181,45 +174,26 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: 40,
-  },
-  iconContainer: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: '#fff5f5',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    overflow: 'hidden',
-  },
-  brandImage: {
-    width: 112,
-    height: 112,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#333',
-    marginBottom: 6,
+    marginBottom: 20,
   },
   tagline: {
     fontSize: 15,
-    color: '#ff3b30',
-    fontWeight: '600',
+    color: colors.text,
     textAlign: 'center',
-    marginBottom: 10,
-    paddingHorizontal: 12,
+    marginTop: 16,
+    marginBottom: 36,
   },
   subtitleDesktop: {
     alignSelf: 'flex-start',
     fontSize: 28,
     fontWeight: '700',
-    color: '#1a1a1a',
+    color: colors.ink,
   },
   subtitle: {
-    fontSize: 16,
-    color: '#666',
+    alignSelf: 'flex-start',
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.ink,
   },
   form: {
     width: '100%',
@@ -227,7 +201,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     marginBottom: 16,
     paddingHorizontal: 16,
@@ -239,7 +213,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   forgotLink: {
     alignSelf: 'flex-end',
@@ -247,12 +221,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   forgotLinkText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 13,
     fontWeight: '600',
   },
   loginButton: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 56,
     justifyContent: 'center',
@@ -263,7 +237,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   loginButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 18,
     fontWeight: '600',
   },
@@ -275,35 +249,35 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: colors.line,
   },
   dividerText: {
     marginHorizontal: 16,
-    color: '#666',
+    color: colors.text,
     fontSize: 14,
   },
   registerButton: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     height: 56,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
   },
   registerButtonText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 18,
     fontWeight: '600',
   },
   errorText: {
-    color: '#c62828',
+    color: colors.danger,
     fontSize: 14,
     marginBottom: 12,
     textAlign: 'center',
   },
   successBanner: {
-    color: '#2e7d32',
+    color: colors.success,
     fontSize: 14,
     marginBottom: 12,
     textAlign: 'center',

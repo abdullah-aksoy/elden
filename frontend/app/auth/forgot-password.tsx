@@ -15,6 +15,7 @@ import { isAxiosError } from 'axios';
 import { useIsDesktop } from '../../src/lib/responsive';
 import { Ionicons } from '@expo/vector-icons';
 import { authAPI } from '../../src/services/api';
+import { colors } from '../../src/theme';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -54,7 +55,7 @@ export default function ForgotPasswordScreen() {
       <ScrollView contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]} keyboardShouldPersistTaps="handled">
         <View style={styles.headerRow}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()} hitSlop={12}>
-            <Ionicons name="arrow-back" size={24} color="#333" />
+            <Ionicons name="arrow-back" size={24} color={colors.ink} />
           </TouchableOpacity>
           <Text style={styles.title}>Şifremi unuttum</Text>
         </View>
@@ -64,11 +65,11 @@ export default function ForgotPasswordScreen() {
         </Text>
 
         <View style={styles.inputContainer}>
-          <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
+          <Ionicons name="mail-outline" size={20} color={colors.text} style={styles.inputIcon} />
           <TextInput
             style={styles.input}
             placeholder="E-posta"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={email}
             onChangeText={onChangeEmail}
             keyboardType="email-address"
@@ -82,7 +83,7 @@ export default function ForgotPasswordScreen() {
         {errorText ? <Text style={styles.errorText}>{errorText}</Text> : null}
 
         <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={submit} disabled={loading}>
-          {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Link gönder</Text>}
+          {loading ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.buttonText}>Link gönder</Text>}
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -90,7 +91,7 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+  container: { flex: 1, backgroundColor: colors.surface },
   scrollContentDesktop: {
     width: '100%',
     maxWidth: 460,
@@ -104,26 +105,26 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
-  title: { fontSize: 22, fontWeight: '700', color: '#333' },
-  subtitle: { fontSize: 14, color: '#666', marginBottom: 18, lineHeight: 20 },
+  title: { fontSize: 22, fontWeight: '700', color: colors.ink },
+  subtitle: { fontSize: 14, color: colors.text, marginBottom: 18, lineHeight: 20 },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     marginBottom: 12,
     paddingHorizontal: 16,
     height: 56,
   },
   inputIcon: { marginRight: 12 },
-  input: { flex: 1, fontSize: 16, color: '#333' },
+  input: { flex: 1, fontSize: 16, color: colors.ink },
   button: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 56,
     justifyContent: 'center',
@@ -131,8 +132,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  errorText: { color: '#c62828', fontSize: 14, marginTop: 6, textAlign: 'center' },
-  successText: { color: '#2e7d32', fontSize: 14, marginTop: 6, textAlign: 'center' },
+  buttonText: { color: colors.surface, fontSize: 16, fontWeight: '600' },
+  errorText: { color: colors.danger, fontSize: 14, marginTop: 6, textAlign: 'center' },
+  successText: { color: colors.success, fontSize: 14, marginTop: 6, textAlign: 'center' },
 });
 

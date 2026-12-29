@@ -23,6 +23,7 @@ import { ProvinceDistrictPicker } from '../../src/components/ProvinceDistrictPic
 import { useAuth } from '../../src/contexts/AuthContext';
 import { Listing } from '../../src/types';
 import { uploadImageToR2 } from '../../src/lib/uploads';
+import { colors } from '../../src/theme';
 
 const CATEGORIES: { value: string; label: string }[] = [
   { value: 'Elektronik', label: 'Elektronik' },
@@ -282,7 +283,7 @@ export default function EditListingScreen() {
   if (authLoading || loadingListing || !id) {
     return (
       <SafeAreaView style={styles.centered} edges={['top', 'left', 'right']}>
-        <ActivityIndicator size="large" color="#ff3b30" />
+        <ActivityIndicator size="large" color={colors.brand} />
       </SafeAreaView>
     );
   }
@@ -296,7 +297,7 @@ export default function EditListingScreen() {
       >
         <View style={[styles.header, isDesktop && styles.desktopForm, isDesktop && styles.headerDesktop]}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} hitSlop={12}>
-            <Ionicons name="arrow-back" size={24} color="#333" />
+            <Ionicons name="arrow-back" size={24} color={colors.ink} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>İlanı Düzenle</Text>
           <View style={styles.headerSpacer} />
@@ -317,17 +318,17 @@ export default function EditListingScreen() {
                   style={styles.removeImageButton}
                   onPress={() => removeImage(index)}
                 >
-                  <Ionicons name="close-circle" size={24} color="#ff3b30" />
+                  <Ionicons name="close-circle" size={24} color={colors.brand} />
                 </TouchableOpacity>
               </View>
             ))}
             <TouchableOpacity style={styles.addImageButton} onPress={pickImage}>
-              <Ionicons name="image-outline" size={32} color="#666" />
+              <Ionicons name="image-outline" size={32} color={colors.text} />
               <Text style={styles.addImageText}>{isDesktop ? 'Fotoğraf ekle' : 'Galeri'}</Text>
             </TouchableOpacity>
             {isDesktop ? null : (
               <TouchableOpacity style={styles.addImageButton} onPress={takePhoto}>
-                <Ionicons name="camera-outline" size={32} color="#666" />
+                <Ionicons name="camera-outline" size={32} color={colors.text} />
                 <Text style={styles.addImageText}>Fotoğraf</Text>
               </TouchableOpacity>
             )}
@@ -337,7 +338,7 @@ export default function EditListingScreen() {
           <TextInput
             style={styles.input}
             placeholder="Başlık"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={title}
             onChangeText={setTitle}
           />
@@ -346,7 +347,7 @@ export default function EditListingScreen() {
           <TextInput
             style={[styles.input, styles.textArea]}
             placeholder="Açıklama"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={description}
             onChangeText={setDescription}
             multiline
@@ -358,7 +359,7 @@ export default function EditListingScreen() {
           <TextInput
             style={styles.input}
             placeholder="0"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={price}
             onChangeText={(t) => setPrice(normalizePriceInput(t))}
             keyboardType="decimal-pad"
@@ -407,10 +408,10 @@ export default function EditListingScreen() {
                   disabled={loadingLocation}
                 >
                   {loadingLocation ? (
-                    <ActivityIndicator size="small" color="#ff3b30" />
+                    <ActivityIndicator size="small" color={colors.brand} />
                   ) : (
                     <>
-                      <Ionicons name="navigate" size={20} color="#ff3b30" />
+                      <Ionicons name="navigate" size={20} color={colors.brand} />
                       <Text style={styles.locationButtonText}>Mevcut Konumu Al</Text>
                     </>
                   )}
@@ -434,10 +435,10 @@ export default function EditListingScreen() {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.surface} />
             ) : (
               <>
-                <Ionicons name="save-outline" size={24} color="#fff" />
+                <Ionicons name="save-outline" size={24} color={colors.surface} />
                 <Text style={styles.submitButtonText}>Değişiklikleri Kaydet</Text>
               </>
             )}
@@ -453,13 +454,13 @@ export default function EditListingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   centered: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   desktopForm: {
     width: '100%',
@@ -478,7 +479,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   backBtn: {
     width: 44,
@@ -492,7 +493,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   content: {
     flex: 1,
@@ -501,7 +502,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
     marginTop: 16,
     marginBottom: 8,
   },
@@ -521,7 +522,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -8,
     right: -8,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
   },
   addImageButton: {
@@ -529,7 +530,7 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
@@ -537,16 +538,16 @@ const styles = StyleSheet.create({
   },
   addImageText: {
     fontSize: 12,
-    color: '#666',
+    color: colors.text,
     marginTop: 4,
   },
   input: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#333',
+    color: colors.ink,
   },
   textArea: {
     minHeight: 100,
@@ -560,7 +561,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     marginBottom: 4,
     maxWidth: '48%',
     flexGrow: 1,
@@ -570,23 +571,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   optionChipActive: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
   },
   optionText: {
     fontSize: 13,
     lineHeight: 17,
-    color: '#666',
+    color: colors.text,
     textAlign: 'center',
   },
   optionTextActive: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
   },
   submitButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 12,
     height: 56,
     marginTop: 24,
@@ -595,7 +596,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   submitButtonText: {
-    color: '#fff',
+    color: colors.surface,
     fontSize: 18,
     fontWeight: '600',
     marginLeft: 8,
@@ -608,22 +609,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     height: 48,
     borderWidth: 2,
-    borderColor: '#ff3b30',
+    borderColor: colors.brand,
     marginBottom: 16,
   },
   locationButtonText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 15,
     fontWeight: '600',
     marginLeft: 8,
   },
   orText: {
     textAlign: 'center',
-    color: '#999',
+    color: colors.muted,
     fontSize: 14,
     marginTop: 4,
     marginBottom: 18,

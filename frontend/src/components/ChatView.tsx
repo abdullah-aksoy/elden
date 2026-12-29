@@ -29,6 +29,7 @@ import { uploadImageToR2 } from '../lib/uploads';
 import { useFocusEffect } from '@react-navigation/native';
 import { useIsDesktop } from '../lib/responsive';
 import { emitConversationLocalUpsert } from '../lib/conversationEvents';
+import { colors } from '../theme';
 
 const MAX_MESSAGE_IMAGE_CHARS = 4_500_000;
 const ISTANBUL_TZ = 'Europe/Istanbul';
@@ -371,7 +372,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
     return (
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#ff3b30" />
+          <ActivityIndicator size="large" color={colors.brand} />
         </View>
       </SafeAreaView>
     );
@@ -382,7 +383,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
       <View style={styles.header}>
         {isDesktop ? null : (
           <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
-            <Ionicons name="arrow-back" size={24} color="#333" />
+            <Ionicons name="arrow-back" size={24} color={colors.ink} />
           </TouchableOpacity>
         )}
         <View style={[styles.headerInfo, isDesktop && { marginLeft: 0 }]}>
@@ -392,7 +393,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           </Text>
         </View>
         <TouchableOpacity onPress={() => router.push(`/listing/${listingId}`)} hitSlop={12}>
-          <Ionicons name="information-circle-outline" size={24} color="#333" />
+          <Ionicons name="information-circle-outline" size={24} color={colors.ink} />
         </TouchableOpacity>
       </View>
 
@@ -405,7 +406,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           <Image source={{ uri: listingImage }} style={styles.listingThumb} />
         ) : (
           <View style={[styles.listingThumb, styles.listingThumbPlaceholder]}>
-            <Ionicons name="image-outline" size={28} color="#ccc" />
+            <Ionicons name="image-outline" size={28} color={colors.faint} />
           </View>
         )}
         <View style={styles.listingCardText}>
@@ -414,7 +415,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           </Text>
           <Text style={styles.listingCardPrice}>{listingPrice.toLocaleString('tr-TR')} ₺</Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color="#999" />
+        <Ionicons name="chevron-forward" size={20} color={colors.muted} />
       </TouchableOpacity>
 
       <View style={[styles.content, { paddingBottom: keyboardHeight }]}>
@@ -430,7 +431,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="chatbubble-outline" size={64} color="#ccc" />
+              <Ionicons name="chatbubble-outline" size={64} color={colors.faint} />
               <Text style={styles.emptyText}>Henüz mesaj yok</Text>
               <Text style={styles.emptySubtext}>
                 Hazır mesaj, yazı veya soldaki ikonla fotoğraf gönderebilirsiniz
@@ -452,7 +453,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
                 style={styles.imageViewerClose}
                 hitSlop={12}
               >
-                <Ionicons name="close" size={28} color="#fff" />
+                <Ionicons name="close" size={28} color={colors.surface} />
               </TouchableOpacity>
             </View>
             {imageViewerUri ? (
@@ -489,12 +490,12 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
               disabled={sending}
               hitSlop={8}
             >
-              <Ionicons name="image-outline" size={26} color="#ff3b30" />
+              <Ionicons name="image-outline" size={26} color={colors.brand} />
             </TouchableOpacity>
             <TextInput
               style={styles.input}
               placeholder="Mesaj veya fotoğraf..."
-              placeholderTextColor="#999"
+              placeholderTextColor={colors.muted}
               value={newMessage}
               onChangeText={setNewMessage}
               onKeyPress={(e) => {
@@ -516,9 +517,9 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
               disabled={!newMessage.trim() || sending}
             >
               {sending ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.surface} />
               ) : (
-                <Ionicons name="send" size={20} color="#fff" />
+                <Ionicons name="send" size={20} color={colors.surface} />
               )}
             </TouchableOpacity>
           </View>
@@ -531,7 +532,7 @@ export function ChatView({ listingId, userId }: { listingId?: string; userId?: s
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
   },
   centerContainer: {
     flex: 1,
@@ -543,9 +544,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   headerInfo: {
     flex: 1,
@@ -554,28 +555,28 @@ const styles = StyleSheet.create({
   headerName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   headerSubtitle: {
     fontSize: 13,
-    color: '#666',
+    color: colors.text,
     marginTop: 2,
   },
   listingCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8e8e8',
+    borderBottomColor: colors.line,
     gap: 10,
   },
   listingThumb: {
     width: 56,
     height: 56,
     borderRadius: 8,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.field,
   },
   listingThumbPlaceholder: {
     justifyContent: 'center',
@@ -588,12 +589,12 @@ const styles = StyleSheet.create({
   listingCardTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   listingCardPrice: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#ff3b30',
+    color: colors.brand,
     marginTop: 4,
   },
   content: {
@@ -616,12 +617,12 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#666',
+    color: colors.text,
     marginTop: 16,
   },
   emptySubtext: {
     fontSize: 14,
-    color: '#999',
+    color: colors.muted,
     marginTop: 8,
     textAlign: 'center',
   },
@@ -641,11 +642,11 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   myMessageBubble: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderBottomRightRadius: 4,
   },
   otherMessageBubble: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderBottomLeftRadius: 4,
   },
   messageBubbleDesktop: {
@@ -695,10 +696,10 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   myMessageText: {
-    color: '#fff',
+    color: colors.surface,
   },
   otherMessageText: {
-    color: '#333',
+    color: colors.ink,
   },
   messageTextBelowImage: {
     paddingHorizontal: 10,
@@ -712,12 +713,12 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.8)',
   },
   otherMessageTime: {
-    color: '#999',
+    color: colors.muted,
   },
   footerBlock: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: colors.line,
     paddingTop: 8,
   },
   chipsRow: {
@@ -731,17 +732,17 @@ const styles = StyleSheet.create({
     maxWidth: 220,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    backgroundColor: '#fff5f5',
+    backgroundColor: colors.brandSoft,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#ffcdd2',
+    borderColor: colors.brandLine,
   },
   chipDisabled: {
     opacity: 0.5,
   },
   chipText: {
     fontSize: 13,
-    color: '#c62828',
+    color: colors.danger,
     fontWeight: '500',
   },
   inputContainer: {
@@ -762,12 +763,12 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#333',
+    color: colors.ink,
     maxHeight: 100,
     marginRight: 6,
   },
@@ -775,7 +776,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     justifyContent: 'center',
     alignItems: 'center',
   },

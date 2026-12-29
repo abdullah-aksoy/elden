@@ -25,6 +25,7 @@ import { requestBuyerSaleNotificationsRefresh } from '../../src/lib/buyerSaleNot
 import { ListingCard } from '../../src/components/ListingCard';
 import { PAGE_BACKGROUND, PAGE_MAX_WIDTH, PAGE_PADDING, useIsDesktop, useListingGrid } from '../../src/lib/responsive';
 import { editListingHref } from '../../src/lib/expoHref';
+import { colors } from '../../src/theme';
 
 /** Masaüstünde profil sütunu ve sağındaki içerikle arasındaki boşluk. */
 const SIDEBAR_WIDTH = 280;
@@ -379,7 +380,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={[styles.container, isDesktop && { backgroundColor: PAGE_BACKGROUND }]} edges={['top', 'left', 'right']}>
       {profileUpdatedBanner ? (
         <View style={styles.updatedBanner}>
-          <Ionicons name="checkmark-circle" size={20} color="#2e7d32" />
+          <Ionicons name="checkmark-circle" size={20} color={colors.success} />
           <Text style={styles.updatedBannerText}>Profiliniz güncellendi.</Text>
         </View>
       ) : null}
@@ -389,10 +390,10 @@ export default function ProfileScreen() {
           <Text style={styles.headerTitle}>Profil</Text>
           <View style={styles.headerActions}>
             <TouchableOpacity onPress={() => router.push('/edit-profile')} style={styles.editButton}>
-              <Ionicons name="create-outline" size={22} color="#333" />
+              <Ionicons name="create-outline" size={22} color={colors.ink} />
             </TouchableOpacity>
             <TouchableOpacity onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={24} color="#ff3b30" />
+              <Ionicons name="log-out-outline" size={24} color={colors.brand} />
             </TouchableOpacity>
           </View>
         </View>
@@ -404,34 +405,36 @@ export default function ProfileScreen() {
       >
         <View style={isDesktop && styles.desktopSide}>
         <View style={[styles.profileSection, isDesktop && styles.profileSectionDesktop]}>
-          <View style={styles.avatarContainer}>
+          <View style={isDesktop && styles.avatarDesktop}>
             {user?.avatar ? (
               <Image source={{ uri: user.avatar }} style={styles.avatar} />
             ) : (
               <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                <Ionicons name="person" size={40} color="#fff" />
+                <Ionicons name="person" size={40} color={colors.surface} />
               </View>
             )}
           </View>
-          <Text style={styles.name}>{user?.name}</Text>
-          <Text style={styles.email}>{user?.email}</Text>
-          <View style={styles.ratingContainer}>
-            <Ionicons name="star" size={16} color="#ffc107" />
-            <Text style={styles.rating}>
-              {user?.rating.average.toFixed(1)} ({user?.rating.count} değerlendirme)
-            </Text>
+          <View style={isDesktop ? styles.identityDesktop : styles.identity}>
+            <Text style={styles.name}>{user?.name}</Text>
+            <Text style={styles.email}>{user?.email}</Text>
+            <View style={styles.ratingContainer}>
+              <Ionicons name="star" size={16} color={colors.star} />
+              <Text style={styles.rating}>
+                {user?.rating.average.toFixed(1)} ({user?.rating.count} değerlendirme)
+              </Text>
+            </View>
           </View>
         </View>
 
         {isDesktop ? (
           <View style={styles.desktopSideActions}>
             <TouchableOpacity style={styles.desktopSideButton} onPress={() => router.push('/edit-profile')}>
-              <Ionicons name="create-outline" size={18} color="#333" />
+              <Ionicons name="create-outline" size={18} color={colors.ink} />
               <Text style={styles.desktopSideButtonText}>Profili düzenle</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.desktopSideButton} onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={18} color="#ff3b30" />
-              <Text style={[styles.desktopSideButtonText, { color: '#ff3b30' }]}>Çıkış yap</Text>
+              <Ionicons name="log-out-outline" size={18} color={colors.brand} />
+              <Text style={[styles.desktopSideButtonText, { color: colors.brand }]}>Çıkış yap</Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -441,7 +444,7 @@ export default function ProfileScreen() {
         {buyerSaleNotifications.length > 0 ? (
           <View style={styles.notifySection}>
             <View style={styles.notifySectionHeader}>
-              <Ionicons name="notifications" size={22} color="#ff3b30" />
+              <Ionicons name="notifications" size={22} color={colors.brand} />
               <Text style={styles.notifySectionTitle}>Bildirimler</Text>
             </View>
             <Text style={styles.notifySectionSubtitle}>
@@ -454,7 +457,7 @@ export default function ProfileScreen() {
                     <Image source={{ uri: n.listingImage }} style={styles.notifyThumb} />
                   ) : (
                     <View style={[styles.notifyThumb, styles.notifyThumbPlaceholder]}>
-                      <Ionicons name="image-outline" size={28} color="#ccc" />
+                      <Ionicons name="image-outline" size={28} color={colors.faint} />
                     </View>
                   )}
                   <View style={styles.notifyCardBody}>
@@ -485,7 +488,7 @@ export default function ProfileScreen() {
                     disabled={buyerSaleActionId !== null}
                   >
                     {buyerSaleActionId === n.id ? (
-                      <ActivityIndicator color="#fff" size="small" />
+                      <ActivityIndicator color={colors.surface} size="small" />
                     ) : (
                       <Text style={styles.notifyConfirmBtnText}>Onayla</Text>
                     )}
@@ -590,16 +593,16 @@ export default function ProfileScreen() {
 
         {loading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#ff3b30" />
+            <ActivityIndicator size="large" color={colors.brand} />
           </View>
         ) : selectedTab === 'purchases' ? (
           buyerHistoryLoading && buyerHistory.length === 0 ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#ff3b30" />
+              <ActivityIndicator size="large" color={colors.brand} />
             </View>
           ) : buyerHistory.length === 0 ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="bag-outline" size={64} color="#ccc" />
+              <Ionicons name="bag-outline" size={64} color={colors.faint} />
               <Text style={styles.emptyText}>Henüz satın alım yok</Text>
             </View>
           ) : (
@@ -616,7 +619,7 @@ export default function ProfileScreen() {
                       <Image source={{ uri: it.listingImage }} style={styles.purchaseThumb} />
                     ) : (
                       <View style={[styles.purchaseThumb, styles.purchaseThumbPlaceholder]}>
-                        <Ionicons name="image-outline" size={24} color="#ccc" />
+                        <Ionicons name="image-outline" size={24} color={colors.faint} />
                       </View>
                     )}
                   </View>
@@ -631,7 +634,7 @@ export default function ProfileScreen() {
                       {new Date(it.confirmedAt).toLocaleString('tr-TR')}
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color="#999" />
+                  <Ionicons name="chevron-forward" size={20} color={colors.muted} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -641,7 +644,7 @@ export default function ProfileScreen() {
             <Ionicons
               name={selectedTab === 'listings' ? 'list-outline' : 'heart-outline'}
               size={64}
-              color="#ccc"
+              color={colors.faint}
             />
             <Text style={styles.emptyText}>
               {selectedTab === 'listings' ? 'Henüz ilanınız yok' : 'Henüz favori ilanınız yok'}
@@ -674,12 +677,12 @@ export default function ProfileScreen() {
                         style={styles.editListingButton}
                         onPress={() => router.push(editListingHref(item.id))}
                       >
-                        <Ionicons name="create-outline" size={16} color="#333" />
+                        <Ionicons name="create-outline" size={16} color={colors.ink} />
                         <Text style={styles.editListingText}>Düzenle</Text>
                       </TouchableOpacity>
                     ) : (
                       <View style={styles.editListingButtonDisabled}>
-                        <Ionicons name="lock-closed-outline" size={16} color="#999" />
+                        <Ionicons name="lock-closed-outline" size={16} color={colors.muted} />
                         <Text style={styles.editListingTextDisabled}>Düzenleme kapalı</Text>
                       </View>
                     )}
@@ -687,7 +690,7 @@ export default function ProfileScreen() {
                       style={styles.deleteButton}
                       onPress={() => handleDeleteListing(item.id)}
                     >
-                      <Ionicons name="trash-outline" size={16} color="#ff3b30" />
+                      <Ionicons name="trash-outline" size={16} color={colors.brand} />
                       <Text style={styles.deleteText}>Sil</Text>
                     </TouchableOpacity>
                   </View>
@@ -711,7 +714,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   updatedBanner: {
     flexDirection: 'row',
@@ -725,7 +728,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#c8e6c9',
   },
   updatedBannerText: {
-    color: '#2e7d32',
+    color: colors.success,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -736,12 +739,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
   },
   headerActions: {
     flexDirection: 'row',
@@ -765,22 +768,22 @@ const styles = StyleSheet.create({
   desktopSide: {
     width: SIDEBAR_WIDTH,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
     borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   desktopMain: {
     flex: 1,
     minWidth: 0,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
+    borderColor: colors.line,
     borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   desktopSideActions: {
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: colors.line,
     padding: 8,
   },
   desktopSideButton: {
@@ -792,39 +795,49 @@ const styles = StyleSheet.create({
   desktopSideButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   profileSectionDesktop: {
+    flexDirection: 'column',
+    padding: 24,
     borderBottomWidth: 0,
   },
-  profileSection: {
-    alignItems: 'center',
-    padding: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+  identity: {
+    flex: 1,
   },
-  avatarContainer: {
-    marginBottom: 16,
+  identityDesktop: {
+    alignItems: 'center',
+  },
+  profileSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+  },
+  avatarDesktop: {
+    marginBottom: 4,
   },
   avatarPlaceholder: {
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     justifyContent: 'center',
     alignItems: 'center',
   },
   name: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 4,
   },
   email: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginBottom: 8,
   },
   ratingContainer: {
@@ -833,7 +846,7 @@ const styles = StyleSheet.create({
   },
   rating: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginLeft: 4,
   },
   notifySection: {
@@ -841,8 +854,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8eaf0',
-    backgroundColor: '#fafbff',
+    borderBottomColor: colors.line,
+    backgroundColor: colors.page,
   },
   notifySectionHeader: {
     flexDirection: 'row',
@@ -853,7 +866,7 @@ const styles = StyleSheet.create({
   notifySectionTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#333',
+    color: colors.ink,
   },
   notifySectionSubtitle: {
     fontSize: 13,
@@ -862,12 +875,12 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   notifyCard: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e3e7f0',
+    borderColor: colors.line,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.06,
@@ -882,7 +895,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 10,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.field,
   },
   notifyThumbPlaceholder: {
     justifyContent: 'center',
@@ -896,17 +909,17 @@ const styles = StyleSheet.create({
   notifyListingTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#ff3b30',
+    color: colors.brand,
     marginBottom: 4,
   },
   notifySeller: {
     fontSize: 14,
-    color: '#444',
+    color: colors.text,
     marginBottom: 2,
   },
   notifyTime: {
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
   },
   notifyActions: {
     flexDirection: 'row',
@@ -918,24 +931,24 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.field,
   },
   notifyOpenBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: colors.ink,
   },
   notifyConfirmBtn: {
     flex: 1,
     minWidth: 88,
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   notifyConfirmBtnText: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '700',
     fontSize: 14,
   },
@@ -944,13 +957,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
-    backgroundColor: '#fff',
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
   notifyRejectBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: colors.text,
   },
   buttonMuted: {
     opacity: 0.7,
@@ -959,31 +972,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   pendingSectionTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#333',
+    color: colors.ink,
     marginBottom: 12,
   },
   pendingCard: {
-    backgroundColor: '#fafafa',
+    backgroundColor: colors.page,
     borderRadius: 12,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: colors.line,
   },
   pendingListingTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#ff3b30',
+    color: colors.brand,
     marginBottom: 4,
   },
   pendingBuyer: {
     fontSize: 14,
-    color: '#666',
+    color: colors.text,
     marginBottom: 12,
   },
   pendingActions: {
@@ -992,34 +1005,34 @@ const styles = StyleSheet.create({
   },
   pendingConfirmBtn: {
     flex: 1,
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
   },
   pendingConfirmText: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '700',
     fontSize: 15,
   },
   pendingDeclineBtn: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 10,
     paddingVertical: 10,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: colors.line,
   },
   pendingDeclineText: {
-    color: '#666',
+    color: colors.text,
     fontWeight: '600',
     fontSize: 15,
   },
   tabsContainer: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: colors.line,
   },
   tab: {
     flex: 1,
@@ -1028,14 +1041,14 @@ const styles = StyleSheet.create({
   },
   tabActive: {
     borderBottomWidth: 2,
-    borderBottomColor: '#ff3b30',
+    borderBottomColor: colors.brand,
   },
   tabText: {
     fontSize: 16,
-    color: '#666',
+    color: colors.text,
   },
   tabTextActive: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontWeight: '600',
   },
   subFilterRow: {
@@ -1049,21 +1062,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: '#f3f3f5',
+    backgroundColor: colors.field,
     borderWidth: 1,
     borderColor: '#e7e7ea',
   },
   subFilterChipActive: {
-    backgroundColor: '#fff3f2',
-    borderColor: '#ff3b30',
+    backgroundColor: colors.brandSoft,
+    borderColor: colors.brand,
   },
   subFilterText: {
-    color: '#555',
+    color: colors.text,
     fontSize: 13,
     fontWeight: '700',
   },
   subFilterTextActive: {
-    color: '#ff3b30',
+    color: colors.brand,
   },
   loadingContainer: {
     padding: 40,
@@ -1075,7 +1088,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#999',
+    color: colors.muted,
     marginTop: 16,
   },
   listingsGrid: {
@@ -1104,13 +1117,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   editListingText: {
-    color: '#333',
+    color: colors.ink,
     fontSize: 14,
     marginLeft: 4,
     fontWeight: '500',
   },
   editListingTextDisabled: {
-    color: '#999',
+    color: colors.muted,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -1122,7 +1135,7 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   deleteText: {
-    color: '#ff3b30',
+    color: colors.brand,
     fontSize: 14,
     marginLeft: 4,
     fontWeight: '500',
@@ -1135,18 +1148,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#eee',
+    borderColor: colors.line,
   },
   purchaseThumbWrap: {
     width: 64,
     height: 64,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.field,
   },
   purchaseThumb: {
     width: '100%',
@@ -1163,16 +1176,16 @@ const styles = StyleSheet.create({
   purchaseTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#333',
+    color: colors.ink,
   },
   purchaseSub: {
     fontSize: 13,
-    color: '#666',
+    color: colors.text,
     marginTop: 4,
   },
   purchaseTime: {
     fontSize: 12,
-    color: '#999',
+    color: colors.muted,
     marginTop: 4,
   },
 });

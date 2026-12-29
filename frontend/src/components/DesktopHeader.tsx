@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { PAGE_MAX_WIDTH, PAGE_PADDING } from '../lib/responsive';
 import { useNavBadges } from '../lib/useNavBadges';
+import { Logo } from './Logo';
+import { colors } from '../theme';
 
 function Badge({ value }: { value?: string | number }) {
   if (value === undefined) return null;
@@ -37,21 +39,19 @@ export function DesktopHeader() {
     <View style={styles.bar}>
       <View style={styles.inner}>
         <TouchableOpacity
-          style={styles.brand}
           onPress={() => router.navigate('/(tabs)/home')}
           accessibilityRole="link"
           accessibilityLabel="Elden ana sayfa"
         >
-          <Image source={require('../../assets/images/elden-logo.png')} style={styles.logo} />
-          <Text style={styles.brandText}>Elden</Text>
+          <Logo size={38} />
         </TouchableOpacity>
 
         <View style={styles.search}>
-          <Ionicons name="search" size={18} color="#777" />
+          <Ionicons name="search" size={18} color={colors.muted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Ne arıyorsunuz?"
-            placeholderTextColor="#777"
+            placeholderTextColor={colors.muted}
             accessibilityLabel="İlanlarda ara"
             value={text}
             onChangeText={setText}
@@ -68,7 +68,7 @@ export function DesktopHeader() {
           onPress={() => router.navigate('/(tabs)/messages')}
           accessibilityRole="link"
         >
-          <Ionicons name="chatbubbles-outline" size={20} color={onMessages ? '#ff3b30' : '#333'} />
+          <Ionicons name="chatbubbles-outline" size={20} color={onMessages ? colors.brand : colors.ink} />
           <Text style={[styles.linkText, onMessages && styles.linkTextActive]}>Mesajlar</Text>
           <Badge value={messagesBadge} />
         </TouchableOpacity>
@@ -81,7 +81,7 @@ export function DesktopHeader() {
           {user?.avatar ? (
             <Image source={{ uri: user.avatar }} style={styles.avatar} />
           ) : (
-            <Ionicons name="person-circle-outline" size={24} color={onProfile ? '#ff3b30' : '#333'} />
+            <Ionicons name="person-circle-outline" size={24} color={onProfile ? colors.brand : colors.ink} />
           )}
           <Text style={[styles.linkText, onProfile && styles.linkTextActive]} numberOfLines={1}>
             Profil
@@ -94,7 +94,7 @@ export function DesktopHeader() {
           onPress={() => router.navigate('/(tabs)/add-listing')}
           accessibilityRole="link"
         >
-          <Ionicons name="add" size={20} color="#fff" />
+          <Ionicons name="add" size={20} color={colors.surface} />
           <Text style={styles.sellText}>İlan ver</Text>
         </TouchableOpacity>
       </View>
@@ -104,9 +104,9 @@ export function DesktopHeader() {
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8e8e8',
+    borderBottomColor: colors.line,
     zIndex: 10,
   },
   inner: {
@@ -119,9 +119,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 24,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logo: { width: 40, height: 40, borderRadius: 20 },
-  brandText: { fontSize: 24, fontWeight: '800', color: '#1a1a1a', letterSpacing: -0.5 },
   search: {
     flex: 1,
     flexDirection: 'row',
@@ -131,31 +128,31 @@ const styles = StyleSheet.create({
     paddingRight: 4,
     gap: 10,
     borderRadius: 12,
-    backgroundColor: '#f3f3f4',
+    backgroundColor: colors.field,
   },
-  searchInput: { flex: 1, minWidth: 0, height: 44, fontSize: 15, color: '#333' },
+  searchInput: { flex: 1, minWidth: 0, height: 44, fontSize: 15, color: colors.ink },
   searchButton: {
     height: 36,
     paddingHorizontal: 18,
     borderRadius: 9,
-    backgroundColor: '#1a1a1a',
+    backgroundColor: colors.ink,
     justifyContent: 'center',
   },
-  searchButtonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  searchButtonText: { color: colors.surface, fontSize: 14, fontWeight: '600' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44 },
-  linkText: { fontSize: 15, fontWeight: '600', color: '#333' },
-  linkTextActive: { color: '#ff3b30' },
+  linkText: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  linkTextActive: { color: colors.brand },
   avatar: { width: 26, height: 26, borderRadius: 13 },
   badge: {
     minWidth: 20,
     height: 20,
     paddingHorizontal: 6,
     borderRadius: 10,
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  badgeText: { color: colors.surface, fontSize: 11, fontWeight: '700' },
   sell: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -164,7 +161,7 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 18,
     borderRadius: 12,
-    backgroundColor: '#ff3b30',
+    backgroundColor: colors.brand,
   },
-  sellText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  sellText: { color: colors.surface, fontSize: 15, fontWeight: '700' },
 });

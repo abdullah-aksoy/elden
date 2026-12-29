@@ -8,6 +8,7 @@ import { getBackendHostname } from '../src/lib/backendUrl';
 import { InAppBannerHost } from '../src/components/InAppBanner';
 import { DesktopHeader } from '../src/components/DesktopHeader';
 import { useIsDesktop } from '../src/lib/responsive';
+import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';
 
@@ -113,6 +114,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <StatusBar style="dark" />
         <InAppBannerHost />
         <RootLayoutNav />
       </AuthProvider>
